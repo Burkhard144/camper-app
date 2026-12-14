@@ -58,6 +58,12 @@ GLUE = r"""
     b.addEventListener('click', e => { e.stopPropagation(); toCamper(); });
     home.insertBefore(b, home.firstChild);
   }
+  // runder Knopf „Camper-Karte“ (verschiebbar wie die anderen Knöpfe, während der Fahrt ausgeblendet)
+  document.head.insertAdjacentHTML('beforeend', '<style>#fabCamper{right:max(12px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 272px);background:linear-gradient(180deg,#4DB0FA,#1F7FDB);color:#fff}</style>');
+  const fab = document.createElement('button'); fab.id = 'fabCamper'; fab.className = 'flt glass'; fab.setAttribute('aria-label', 'Zur Camper-Karte');
+  fab.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>';
+  $('#fabVeh').after(fab);
+  makeFab(fab, 'fabCamper', toCamper);
   // Ziel von der Camper-Karte übernehmen (wartet kurz auf GPS, damit der Start stimmt)
   let t = null;
   try { t = JSON.parse(localStorage.getItem('camperNaviTarget') || 'null'); localStorage.removeItem('camperNaviTarget'); } catch (e) {}

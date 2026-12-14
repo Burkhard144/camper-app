@@ -142,9 +142,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
+                val images = params.acceptTypes.any { it.startsWith("image/") }
                 val i = Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
+                    type = if (images) "image/*" else "*/*"
                     if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
                 return try {
@@ -317,6 +318,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val t = tts ?: return false
             if (!ttsReady || text.isNullOrBlank()) return false
             t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "camper")
+            return true
+        }
+
+        /** Satz in einer anderen Sprache vorlesen (Sprachhilfe), z. B. lang = "fr-FR" */
+        @JavascriptInterface
+        fun speakLang(text: String?, lang: String?): Boolean {
+            val t = tts ?: return false
+            if (!ttsReady || text.isNullOrBlank()) return false
+            val r = t.setLanguage(Locale.forLanguageTag(lang ?: "de-DE"))
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "Diese Sprache fehlt in der Sprachausgabe des Handys", Toast.LENGTH_LONG).show() }
+                t.setLanguage(Locale.GERMANY); return true
+            }
+            t.setSpeechRate(0.9f)
+            t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "phrase")
             return true
         }
 

@@ -60,7 +60,7 @@ button,input,a{font:inherit;color:inherit}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 <div id="top">
-  <div id="sbar" class="glass"><span class="ms">search</span><input id="q" type="search" placeholder="Ort oder Adresse suchen" autocomplete="off" enterkeyhint="search" aria-label="Ort suchen"><button id="loc" class="b3" aria-label="Mein Standort"><span class="ms">my_location</span></button></div>
+  <div id="sbar" class="glass"><span class="ms">search</span><input id="q" type="search" placeholder="Ort oder Adresse suchen" autocomplete="off" enterkeyhint="search" aria-label="Ort suchen"><button id="toNavi" class="b3" aria-label="Navigation öffnen"><span class="ms">navigation</span></button><button id="loc" class="b3" aria-label="Mein Standort"><span class="ms">my_location</span></button></div>
   <div id="results" class="glass" hidden></div>
   <div id="chips"></div>
   <div id="hint" class="glass" hidden></div>
@@ -771,7 +771,7 @@ function setMe(ll,heading){
 // Schnittstelle für die Bausteine (fahrzeug.js, listen.js, notfall.js, navi.js)
 window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, onBack:[],
   get me(){ return me; }, get meMarker(){ return meMk; }, setMe, locate,
-  openCard, closeCard, setSel, showPlace, weather, closeSheet:()=>{ if (openMenu) closeSheet(); },
+  openCard, closeCard, setSel, showPlace, weather, setPlace:pl=>{ cardPlace=pl; }, closeSheet:()=>{ if (openMenu) closeSheet(); },
   page:{ open:pageOpen, close:pageClose, get isOpen(){ return !$('#page').hidden; } },
   pickOnMap(text,fn){ pick={text,fn}; closeCard(); if (openMenu) closeSheet(); renderHint(); toast(text); },
   ui, renderHint };
@@ -783,5 +783,9 @@ ui();
 <script src="listen.js"></script>
 <script src="notfall.js"></script>
 <script src="navi-link.js"></script>
+<script src="plaetze.js"></script>
+<script src="level.js"></script>
+<script src="rechner.js"></script>
+<script src="sprache.js"></script>
 </body>
 </html>

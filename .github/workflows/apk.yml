@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      navi:
+        description: "Navi aus der Reise-Navi übernehmen (neueste Version)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -22,6 +27,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
+      - name: Navi aus der Reise-Navi übernehmen
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.navi }}
+        run: |
+          git clone -q --depth 1 https://github.com/Burkhard144/reise-navi /tmp/reise-navi
+          python3 tools/navi_uebernehmen.py /tmp/reise-navi
+          if git diff --quiet -- app/src/main/assets/www/navi; then
+            echo "Die Navi war schon auf dem neuesten Stand"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/assets/www/navi
+            git commit -q -m "Navi aus der Reise-Navi übernommen ($(git -C /tmp/reise-navi log -1 --format=%h))"
+            git push -q
+            echo "NAVI_NOTE=Navi aus der Reise-Navi übernommen (Stand $(git -C /tmp/reise-navi log -1 --format=%h))." >> $GITHUB_ENV
+          fi
 
       - name: Prüfen – nichts von fremden Servern nachladen
         run: |
@@ -50,6 +71,6 @@ jobs:
           body: |
             📲 Camper App für Android: die APK-Datei unten herunterladen und antippen → „Installieren“ bzw. „Aktualisieren“.
 
-            Änderung: ${{ github.event.head_commit.message || 'manuell gestartet' }}
+            Änderung: ${{ github.event.head_commit.message || 'manuell gestartet' }} ${{ env.NAVI_NOTE }}
           files: out/*
           make_latest: true
