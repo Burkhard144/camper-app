@@ -407,6 +407,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }.start()
         }
 
+        /** Text über das Android-Teilen-Menü weitergeben (z. B. Frage an die kostenlose Gemini-, Claude- oder ChatGPT-App) */
+        @JavascriptInterface
+        fun shareText(text: String, title: String?) {
+            runOnUiThread {
+                try {
+                    val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+                    startActivity(Intent.createChooser(i, title ?: "Teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) { toast("Teilen ist nicht möglich") }
+            }
+        }
+
         /** KI-Anfrage (Claude oder Gemini) mit dem eigenen Schlüssel des Nutzers; nur an die beiden KI-Adressen */
         @JavascriptInterface
         fun ai(id: String, url: String, headers: String, body: String) {

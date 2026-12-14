@@ -69,6 +69,13 @@ const H = [
    'Tropft es nach Regen: Dachluken, Fenster, Kabeldurchführungen und Leisten prüfen, Stelle markieren und fotografieren.',
    'Notlösung: Dichtband von außen aufkleben.'], 'Bald – Feuchtigkeit im Aufbau wird schnell teuer. Die Dichtigkeitsprüfung ist meist jährlich für die Garantie nötig.']];
 
+// Stichwörter für den Assistenten (Umlaute als ae/oe/ue/ss)
+const KW = { gas: /gasgeruch|riecht nach gas|gas riecht|gas stinkt|gasleck/, fridge: /kuehlschrank|kuehlt nicht|absorber/,
+  heat: /heizung|truma|warmwasser|heizt nicht|wird nicht warm/, frost: /boiler.*(leer|abgelassen|laeuft aus|tropft)|frostwaechter|frostcontrol|ablassventil/,
+  pump: /wasserpumpe|pumpe|kein wasser aus|wasserhahn/, '12v': /12 ?v|aufbaubatterie|strom weg|kein strom|sicherung|licht geht nicht/,
+  '230v': /230|landstrom|fi-?schalter|steckdose geht|stromsaeule|saeule geht/, start: /springt nicht an|starterbatterie|starthilfe|startet nicht/,
+  tyre: /reifen|platten|plattfuss|reifenpanne|luftdruck/, toilet: /toilette.*(geht|klemmt|kaputt|spuel)|schieber|spuelung/,
+  smell: /stinkt|riecht|geruch/, awning: /markise/, step: /trittstufe|stufe faehrt/, leak: /undicht|feucht|tropft|kondens|schimmel|wasser im/ };
 let q = '';
 function card([id, t, ic, warn, steps, shop, tool]) {
   return `<details class="box" ${q ? 'open' : ''}><summary style="display:flex;align-items:center;gap:10px;font-weight:800;cursor:pointer;color:var(--deep);min-height:30px"><span class="ms" style="color:var(--acc)">${ic}</span>${esc(t)}</summary>
@@ -82,13 +89,14 @@ function list() {
   const l = H.filter(h => !s || (h[1] + ' ' + h[3] + ' ' + h[4].join(' ')).toLowerCase().includes(s));
   return l.map(card).join('') || '<p class="muted">Nichts gefunden – anderes Wort versuchen.</p>';
 }
-function open() {
-  q = '';
-  const body = A.page.open('Reparatur-Handbuch', `<div class="fld"><label for="hbQ">Problem suchen</label><input id="hbQ" placeholder="z. B. Kühlschrank, Pumpe, Sicherung"></div>
+function open(init) {
+  q = typeof init === 'string' ? init : '';
+  const body = A.page.open('Reparatur-Handbuch', `<div class="fld"><label for="hbQ">Problem suchen</label><input id="hbQ" placeholder="z. B. Kühlschrank, Pumpe, Sicherung" value="${esc(q)}"></div>
     <div id="hbList">${list()}</div>
     <p class="muted">Allgemeine Hilfe zur Selbsthilfe, ersetzt nicht die Bedienungsanleitung deines Fahrzeugs und der Geräte. Gas- und 230-V-Anlagen nur von Fachbetrieben reparieren lassen.</p>`);
   body.oninput = e => { if (e.target.id === 'hbQ') { q = e.target.value.trim(); A.$('#hbList').innerHTML = list(); } };
   body.onclick = e => { const t = e.target.closest('[data-tool]'); if (t && A.tools[t.dataset.tool]) A.tools[t.dataset.tool](); };
 }
+A.manual = { find: n => H.filter(h => KW[h[0]] && KW[h[0]].test(n)).map(([id, t, ic, warn, steps, shop, tool]) => ({ id, t, ic, warn, steps, shop, tool })), open };
 A.tools.manual = open;
 }

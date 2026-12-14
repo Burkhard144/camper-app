@@ -112,5 +112,10 @@ function open() {
     if (e.target.id === 'fQ') { S.q = e.target.value; save(); A.$('#fList').innerHTML = list(); }
   };
 }
+A.fines = {
+  big: isBig,
+  de(over, where, big) { if (over <= 0) return null; const r = DE[big ? 'big' : 'pkw'][where].find(x => over <= x[0]); return { fine: r[1], pts: r[2], ban: r[3], repeat: !!r[4] }; },
+  abroad: name => AUS.find(r => r[0] === name)
+};
 A.tools.fine = open;
 }

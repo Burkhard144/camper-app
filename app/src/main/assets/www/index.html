@@ -263,7 +263,7 @@ const GROUPS=[
   ['nums','Notrufnummern aller Länder','call','#D32F2F',T],['breakdown','Pannen­dienste','car_crash','#E65100',T],
   ['profile','Notfall­profil','medical_information','#C62828',T],['qr','QR-Notfallkarte','qr_code_2','#37474F',T]]},
  {m:'mehr',t:'Assistent',items:[
-  ['ai','KI-Assistent','smart_toy','#155DA6',T]]},
+  ['ai','Assistent (kostenlos)','smart_toy','#155DA6',T]]},
  {m:'mehr',t:'Hilfe',items:[
   ['diag','Verbindung prüfen','network_check','#1F7FDB',T,()=>diag()]]}
 ];
@@ -783,6 +783,16 @@ window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, onBack:[],
   // Orte der eingeschalteten Ebenen in der Nähe der Kartenmitte (für den KI-Assistenten)
   nearby(n=40){ const c=map.getCenter(), out=[]; ORDER.forEach(k=>{ if (!active.has(k)||!DATA[k]) return; DATA[k].items.forEach(it=>out.push({name:it.t.name||'', kind:short(L[k]), km:km([c.lng,c.lat],[it.lon,it.lat]), lat:it.lat, lon:it.lon, price:priceEUR(it.t)})); });
     return out.filter(o=>o.name).sort((a,b)=>a.km-b.km).slice(0,n); },
+  // Für den Assistenten: Ebene einschalten und warten, bis die Orte da sind
+  async layerOn(k,ms=25000){ const d=L[k]; if (!d||d.type!==P) return [];
+    if (map.getZoom()<d.minZ) map.jumpTo({zoom:Math.max(d.minZ,11)});
+    if (!active.has(k)) toggle(k); else want(k);
+    await sleep(600); const t0=Date.now();
+    while(Date.now()-t0<ms){ const s=status[k]; if (typeof s==='number'||s==='err'||s==='zoom') break; await sleep(300); }
+    return (DATA[k]&&DATA[k].items)||[]; },
+  label:k=>L[k]?short(L[k]):k, priceEUR,
+  openItem(u){ pageClose(); const it=BYU.get(u); if (!it) return false; map.flyTo({center:[it.lon,it.lat],zoom:Math.max(map.getZoom(),13)}); setTimeout(()=>showPoi(u),300); return true; },
+  toggleLayer:k=>{ if (!active.has(k)) toggle(k); },
   page:{ open:pageOpen, close:pageClose, get isOpen(){ return !$('#page').hidden; } },
   pickOnMap(text,fn){ pick={text,fn}; closeCard(); if (openMenu) closeSheet(); renderHint(); toast(text); },
   ui, renderHint };

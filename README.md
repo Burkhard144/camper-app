@@ -11,7 +11,10 @@ Ebene auf der Karte ein oder aus, beliebig kombinierbar.
 - Jeder Push auf `main` baut über GitHub Actions eine neue APK (Releases)
 - Werkzeuge (je ein Modul in `www/`): Fahrzeuge, Listen, Notfall, Meine Plätze, Nivellieren,
   Solar, Sprachhilfe, Bußgeld, Maut & Vignetten, Saison-Kalender (OpenHolidays), Reparatur-Handbuch,
-  Reisetagebuch, KI-Assistent (eigener Schlüssel für Claude oder Gemini, Anfragen über die App)
+  Reisetagebuch, Assistent
+- Grundsatz: alles kostenlos und ohne Anmeldung (Mindestkonfiguration), Aufrüsten freiwillig.
+  Der Assistent antwortet ohne Schlüssel aus den App-Daten und gibt andere Fragen an die kostenlose
+  KI-App weiter (Teilen-Menü). Ein eigener Claude-/Gemini-Schlüssel ist nur eine Option.
 
 Der Navi-Teil (`www/navi/`) ist eine Kopie der Reise-Navi. Neu übernehmen:
 `python3 tools/navi_uebernehmen.py <Pfad zum reise-navi-Projekt>` – das Skript kopiert die Seite

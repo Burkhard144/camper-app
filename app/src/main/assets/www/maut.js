@@ -69,5 +69,6 @@ function open() {
     const d = e.target.closest('[data-dur]'); if (d) { const [c, k] = d.dataset.dur.split('|'); S.dur[c] = +k; save(); render(); }
   };
 }
+A.toll = { info: code => { const c = C.find(x => x[0] === code); return c && { code, name: c[1], small: c[2], big: c[3], vign: c[4], url: c[5] }; }, fmt };
 A.tools.toll = open;
 }

@@ -181,6 +181,7 @@ function saveImage(p, q) {
   const a = document.createElement('a'); a.href = url; a.download = 'Notfallkarte.png'; document.body.appendChild(a); a.click(); a.remove();
 }
 
+A.sos = { country: () => country, detect: detectCountry, nums: cc => C[cc], names: () => Object.fromEntries(Object.entries(C).map(([k, v]) => [k, v[0]])), tel: telHref };
 A.tools.nums = pageNums;
 A.tools.breakdown = pageBreak;
 A.tools.profile = pageProfile;

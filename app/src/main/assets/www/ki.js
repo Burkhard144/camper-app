@@ -1,21 +1,217 @@
-// Camper App – KI-Assistent: Fragen rund ums Campen, mit eigenem Schlüssel für Claude (Anthropic) oder Gemini (Google)
-// Der Schlüssel bleibt nur auf diesem Handy. Auf Wunsch gehen ungefährer Standort, Fahrzeug und Orte aus der Karte mit.
+// Camper App – Assistent. Grundausstattung kostenlos und ohne Anmeldung:
+//  1. Eingebauter Camper-Helfer: beantwortet typische Fragen mit den Daten der App (Plätze, Wetter, Maut, Bußgeld, Notruf, Handbuch …)
+//  2. „KI-App fragen“: gibt die Frage mit Fahrzeug und Ort an die kostenlose Gemini-, Claude- oder ChatGPT-App weiter (Teilen-Menü)
+// Aufrüsten (freiwillig): eigener Schlüssel für Claude oder Gemini – dann antwortet die KI direkt hier.
 {
 const A = window.App, { esc, store, toast, $ } = A;
 const PROV = {
   claude: { name: 'Claude (Anthropic)', models: [['claude-haiku-5-5', 'Claude Haiku 5.5 – schnell & günstig'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5 – gründlicher']], keyUrl: 'https://console.anthropic.com', keyHint: 'beginnt mit sk-ant-' },
   gemini: { name: 'Gemini (Google)', models: [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite – sparsam']], keyUrl: 'https://aistudio.google.com/apikey', keyHint: 'aus Google AI Studio' } };
-let S = Object.assign({ prov: 'claude', model: '', keys: {}, ctx: true }, store.get('ai', {}));
+let S = Object.assign({ mode: 'free', prov: 'claude', model: '', keys: {}, ctx: true }, store.get('ai', {}));
 let chat = store.get('aiChat', []);
 const save = () => store.set('ai', S);
 const saveChat = () => { chat = chat.slice(-30); store.set('aiChat', chat); };
 const model = () => S.model || PROV[S.prov].models[0][0];
 const key = () => (S.keys[S.prov] || '').trim();
+const keyMode = () => S.mode === 'key' && !!key();
 let busy = false, lastNear = [];
+const norm = s => String(s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+const kmTxt = v => (v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',') + ' km';
+const me = async () => A.me || await Promise.race([A.locate(false).catch(() => null), A.sleep(7000).then(() => null)]);
 
-const QUICK = ['Wo kann ich heute Nacht in der Nähe stehen?', 'Was kann man hier in der Gegend unternehmen?', 'Was muss ich für dieses Land beim Wohnmobil beachten?', 'Was koche ich heute mit wenig Zutaten im Wohnmobil?'];
+// ---------- Länder in der Frage erkennen ----------
+const ALIAS = { holland: 'NL', england: 'GB', schottland: 'GB', wales: 'GB', grossbritannien: 'GB', uk: 'GB', tschechei: 'CZ' };
+function countryIn(n) {
+  const names = A.sos ? A.sos.names() : {};
+  for (const [cc, name] of Object.entries(names)) if (new RegExp('\\b' + norm(name).split(/[ -]/)[0]).test(n)) return cc;
+  for (const [a, cc] of Object.entries(ALIAS)) if (new RegExp('\\b' + a + '\\b').test(n)) return cc;
+  return null;
+}
+async function countryHere() { try { return A.sos ? await A.sos.detect() : 'DE'; } catch (e) { return 'DE'; } }
+const cName = cc => (A.sos && A.sos.names()[cc]) || cc;
 
-// ---------- Hintergrundwissen für die KI ----------
+// ---------- Orte in der Nähe ----------
+const PLACES = [
+  [/wohnmobil.?park|womo.?park/, 'womopark'], [/campingplatz|camping/, 'camp'],
+  [/stellplatz|stellplaetze|uebernacht|schlafen|heute nacht|fuer die nacht|wo kann ich stehen|platz zum stehen/, 'stell'],
+  [/entsorg|ausguss|kassette|grauwasser|abwasser|chemie/, 'dump'], [/frischwasser|trinkwasser|wasser (tanken|auffuellen|fuellen|holen|nachfuellen)/, 'water'],
+  [/lpg|autogas/, 'lpg'], [/gasflasche|propan|gas (tauschen|kaufen|holen)|flaschentausch/, 'gas'], [/tankstelle|tanken|diesel|sprit/, 'fuel'],
+  [/supermarkt|einkaufen|lebensmittel|baecker|edeka|aldi|lidl|rewe|netto/, 'shop'], [/werkstatt|mechaniker/, 'repair'], [/ladesaeule|ladestation|e-?auto/, 'ev'],
+  [/toilette|\bwc\b|\bklo\b/, 'wc'], [/restaurant|essen gehen|\bcafe|kneipe|biergarten|imbiss/, 'food'], [/apotheke/, 'pharm'], [/krankenhaus|klinik|notaufnahme/, 'hosp'],
+  [/polizei/, 'police'], [/rastplatz/, 'rast'], [/autohof|raststaette|raststation/, 'hof'], [/parkplatz/, 'park'],
+  [/museum/, 'museum'], [/burg|schloss/, 'castle'], [/\bzoo|tierpark|aquarium/, 'zoo'], [/badesee|baden|badestelle|strand/, 'lake'], [/therme|schwimmbad|hallenbad|freibad/, 'pool'],
+  [/hundestrand|hundewiese|mit dem hund/, 'dog'], [/angeln|angelplatz/, 'fish'], [/sehenswuerd|ausflug|unternehmen|anschauen|besichtig|aussicht/, 'sight']];
+const YES = v => v && v !== 'no';
+// „Stellplatz in Cochem“: Ort aus der Frage holen
+const STOP = /^(der|die|das|dem|den|des|deiner|meiner|meinem|meine|unserer|einer|einem|einen|naehe|der naehe|ruhiger|ruhige|schoener|guter|mit|fuer|ohne|und|heute|morgen|ca|etwa)$/;
+async function placeIn(q) {
+  const m = q.match(/\b(?:in|bei|um|nahe|rund um)\s+([^\s,?!]+)(?:\s+([^\s,?!]+))?/i); if (!m) return null;
+  let w1 = m[1].replace(/[.]+$/, ''), w2 = (m[2] || '').replace(/[.]+$/, '');
+  if (STOP.test(norm(w1))) return null;
+  if (!w2 || STOP.test(norm(w2)) || /^\d/.test(w2)) w2 = '';
+  const name = (w1 + ' ' + w2).trim();
+  try {
+    const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(name)}&limit=1&lang=de&layer=city&layer=district&layer=locality&layer=county&layer=state`)).json();
+    const f = (j.features || [])[0]; if (!f) return null;
+    return { name: f.properties.name || name, ll: f.geometry.coordinates };
+  } catch (e) { return null; }
+}
+async function places(k, n, q) {
+  const at = await placeIn(q || ''), pos = at ? null : await me();
+  const center = at ? at.ll : pos;
+  if (center) A.map.jumpTo({ center, zoom: Math.max(A.map.getZoom(), 11) });
+  let items = await A.layerOn(k);
+  const c = A.map.getCenter(), ref = center || [c.lng, c.lat];
+  const flt = [];
+  if (/kostenlos|gratis|umsonst|nichts kostet|ohne gebuehr/.test(n)) flt.push(['kostenlos', t => A.priceEUR(t) === 0]);
+  else if (/guenstig|billig|preiswert/.test(n)) flt.push(['bis 15 €', t => { const v = A.priceEUR(t); return v != null && v <= 15; }]);
+  if (/strom/.test(n)) flt.push(['mit Strom', t => YES(t.power_supply)]);
+  if (/mit entsorg|entsorgung (vorhanden|dabei)/.test(n)) flt.push(['mit Entsorgung', t => YES(t.sanitary_dump_station)]);
+  if (/hund/.test(n) && k !== 'dog') flt.push(['Hunde erlaubt', t => t.dog === 'yes' || t.dog === 'leashed']);
+  if (/dusche/.test(n)) flt.push(['mit Dusche', t => YES(t.shower)]);
+  const all = items.length;
+  items = items.filter(it => flt.every(([, f]) => f(it.t))).map(it => ({ it, d: A.km(ref, [it.lon, it.lat]) })).sort((a, b) => a.d - b.d).slice(0, 5);
+  const lbl = A.label(k), fl = flt.map(f => f[0]).join(', ');
+  const where = at ? 'bei ' + esc(at.name) : pos ? 'in deiner Nähe' : 'um die Kartenmitte';
+  if (!items.length) return { html: `<p>${all ? `Ich habe ${all} × „${esc(lbl)}“ ${where} gefunden, aber keine${fl ? ' ' + esc(fl) : ''}.` : `${where[0].toUpperCase() + where.slice(1)} habe ich keine „${esc(lbl)}“ gefunden${center ? '' : ' (Standort unbekannt)'}.`} Auf der Karte kannst du weiter herauszoomen.</p>`, acts: [{ t: 'map', l: 'Zur Karte', ic: 'map' }] };
+  const rows = items.map(({ it, d }) => {
+    const t = it.t, pr = A.priceEUR(t), f = [];
+    if (pr === 0) f.push('kostenlos'); else if (pr != null) f.push('ca. ' + Math.round(pr) + ' €');
+    if (YES(t.power_supply)) f.push('Strom'); if (YES(t.sanitary_dump_station)) f.push('Entsorgung'); if (YES(t.drinking_water)) f.push('Wasser');
+    return `<li><b>${esc(t.name || t.brand || t.operator || lbl)}</b> – ${kmTxt(d)}${f.length ? ' · ' + esc(f.join(', ')) : ''}</li>`;
+  }).join('');
+  return { html: `<p>${where[0].toUpperCase() + where.slice(1)}${fl ? ' (' + esc(fl) + ')' : ''} – ${esc(lbl)}:</p><ul>${rows}</ul><p class="muted" style="margin:4px 0 0">Luftlinie. Angaben aus OpenStreetMap, vor Ort prüfen.</p>`,
+    acts: items.map(({ it }) => ({ t: 'item', u: it.u, lat: it.lat, lon: it.lon, name: it.t.name || lbl, sub: lbl, l: it.t.name || lbl, ic: 'location_on' })).concat([{ t: 'map', l: 'Alle auf der Karte', ic: 'map' }]) };
+}
+
+// ---------- Wetter (Open-Meteo) ----------
+const WMO = c => c === 0 ? 'klar' : c <= 2 ? 'teils bewölkt' : c === 3 ? 'bedeckt' : c <= 48 ? 'Nebel' : c <= 57 ? 'Nieselregen' : c <= 67 ? 'Regen' : c <= 77 ? 'Schnee' : c <= 82 ? 'Regenschauer' : c <= 86 ? 'Schneeschauer' : 'Gewitter';
+async function weather() {
+  const c = A.map.getCenter(), pos = await me() || [c.lng, c.lat];
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${pos[1].toFixed(3)}&longitude=${pos[0].toFixed(3)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max&forecast_days=3&timezone=auto&wind_speed_unit=kmh`;
+  const [w, place] = await Promise.all([fetch(u).then(r => { if (!r.ok) throw new Error('Der Wetterdienst antwortet gerade nicht.'); return r.json(); }), A.revGeo(pos[1], pos[0])]);
+  const d = w.daily, names = ['Heute', 'Morgen', 'Übermorgen'];
+  const rows = d.time.map((t, i) => `<li><b>${names[i]}:</b> ${WMO(d.weather_code[i])}, ${Math.round(d.temperature_2m_min[i])} bis ${Math.round(d.temperature_2m_max[i])} °C, Regen ${d.precipitation_probability_max[i] ?? 0} %${d.wind_gusts_10m_max[i] >= 50 ? `, Böen bis ${Math.round(d.wind_gusts_10m_max[i])} km/h – Markise einfahren` : ''}</li>`).join('');
+  return { html: `<p>Wetter ${place ? 'in ' + esc(place) : 'hier'}:</p><ul>${rows}</ul>`, acts: [{ t: 'wx', lat: pos[1], lon: pos[0], l: '7-Tage-Vorhersage', ic: 'date_range' }, { t: 'layer', k: 'radar', l: 'Regenradar', ic: 'radar' }] };
+}
+
+// ---------- Maut, Bußgeld, Tempo ----------
+async function toll(n) {
+  const cc = countryIn(n) || await countryHere(), info = A.toll && A.toll.info(cc), big = A.fines ? A.fines.big() : true;
+  if (!info) return { html: `<p>Für ${esc(cName(cc))} habe ich keine Maut-Angaben gespeichert.</p>`, acts: [{ t: 'tool', k: 'toll', l: 'Maut & Vignetten', ic: 'toll' }], ask: true };
+  const v = !big && info.vign.length ? `<p>Vignetten: ${info.vign.map(([d, p, cu]) => esc(d) + ' ' + esc(A.toll.fmt(p, cu))).join(' · ')}</p>` : '';
+  return { html: `<p><b>${esc(info.name)}</b> – ${big ? 'über 3,5 t' : 'bis 3,5 t'}:</p><p>${esc(big ? info.big : info.small)}</p>${v}<p class="muted" style="margin:4px 0 0">Stand 2026, ohne Gewähr.</p>`,
+    acts: [{ t: 'tool', k: 'toll', l: 'Maut & Vignetten', ic: 'toll' }].concat(info.url ? [{ t: 'url', url: info.url, l: info.url.replace('https://', ''), ic: 'open_in_new' }] : []) };
+}
+async function fine(n) {
+  const cc = countryIn(n), big = A.fines ? A.fines.big() : true;
+  if (cc && cc !== 'DE') {
+    const row = A.fines && A.fines.abroad(cName(cc));
+    if (!row) return { html: `<p>Für ${esc(cName(cc))} habe ich keine Bußgeld-Übersicht.</p>`, acts: [{ t: 'tool', k: 'fine', l: 'Bußgeldrechner', ic: 'gavel' }], ask: true };
+    return { html: `<p><b>${esc(row[0])}</b> (ADAC, Stand 3/2026, Pkw-Werte):</p><ul><li>20 km/h zu schnell: ${esc(row[2])}</li><li>über 50 km/h zu schnell: ${esc(row[3])}</li><li>Rotlicht: ${esc(row[4])}</li><li>Handy am Steuer: ${esc(row[5])}</li><li>Falschparken: ${esc(row[6])}</li><li>Promillegrenze: ${esc(row[1])} ‰</li></ul>`, acts: [{ t: 'tool', k: 'fine', l: 'Bußgeldrechner', ic: 'gavel' }] };
+  }
+  const m = n.match(/(\d{1,3})\s*(?:km\/?h|kmh|stundenkilometer)?\s*(?:zu schnell|drueber|ueber)/);
+  if (m && A.fines) {
+    const over = +m[1], where = /innerorts|in der stadt|im ort|geschlossene/.test(n) ? 'in' : 'out', r = A.fines.de(over, where, big);
+    if (r) return { html: `<p>${over} km/h zu schnell ${where === 'in' ? 'innerorts' : 'außerorts'} (${big ? 'über' : 'bis'} 3,5 t) in Deutschland:</p><ul><li>Bußgeld: <b>${r.fine} €</b>${r.fine >= 60 ? ' plus 28,50 € Gebühren' : ''}</li><li>${r.pts ? r.pts + ' Punkt' + (r.pts > 1 ? 'e' : '') : 'keine Punkte'}</li><li>${r.ban ? r.ban + ' Monat' + (r.ban > 1 ? 'e' : '') + ' Fahrverbot' + (r.repeat ? ' (nur im Wiederholungsfall)' : '') : 'kein Fahrverbot'}</li></ul><p class="muted" style="margin:4px 0 0">Gemeint ist der Wert nach Abzug der Messtoleranz. Ohne Gewähr.</p>`, acts: [{ t: 'tool', k: 'fine', l: 'Bußgeldrechner', ic: 'gavel' }] };
+  }
+  return { html: '<p>Im Bußgeldrechner gibst du erlaubtes und gemessenes Tempo ein – er rechnet für dein Fahrzeug Bußgeld, Punkte und Fahrverbot aus. Unter „Ausland“ stehen die Bußgelder für 33 Länder.</p><p>Tipp: Frag mich z. B. „25 km/h zu schnell außerorts“ oder „Bußgeld Italien“.</p>', acts: [{ t: 'tool', k: 'fine', l: 'Bußgeldrechner', ic: 'gavel' }] };
+}
+async function speed(n) {
+  const cc = countryIn(n) || await countryHere(), big = A.fines ? A.fines.big() : true;
+  if (cc !== 'DE') return { html: `<p>Die Tempolimits für ${esc(cName(cc))} habe ich nicht gespeichert. Die Navigation zeigt dir unterwegs Hinweise für die Länder auf deiner Route.</p>`, acts: [{ t: 'tool', k: 'route', l: 'Navigation', ic: 'navigation' }], ask: true };
+  return { html: big ? '<p>Wohnmobil <b>über 3,5 t</b> in Deutschland:</p><ul><li>innerorts 50 km/h</li><li>außerorts 80 km/h</li><li>Autobahn 100 km/h (bis 7,5 t, als Wohnmobil zugelassen)</li></ul>' : '<p>Wohnmobil <b>bis 3,5 t</b> in Deutschland:</p><ul><li>innerorts 50 km/h</li><li>außerorts 100 km/h</li><li>Autobahn: Richtgeschwindigkeit 130 km/h</li></ul>', acts: [{ t: 'tool', k: 'fine', l: 'Bußgeldrechner', ic: 'gavel' }] };
+}
+
+// ---------- Notruf, Handbuch ----------
+async function sos(n) {
+  const cc = countryIn(n) || await countryHere(), c = A.sos && A.sos.nums(cc);
+  if (!c) return { html: `<p>Für ${esc(cName(cc))} habe ich keine eigenen Nummern. In ganz Europa hilft fast überall die <b>112</b>.</p>`, acts: [{ t: 'tel', n: '112', l: 'Notruf 112', ic: 'emergency' }] };
+  const [name, pol, rett, fire, extra] = c;
+  return { html: `<p>Notrufnummern in <b>${esc(name)}</b>:</p><ul><li>Polizei: <b>${esc(pol)}</b></li><li>Rettungsdienst: <b>${esc(rett)}</b></li><li>Feuerwehr: <b>${esc(fire)}</b></li>${extra ? `<li>${esc(extra)}</li>` : ''}</ul>`,
+    acts: [{ t: 'tel', n: rett, l: 'Rettung ' + rett, ic: 'emergency' }, { t: 'tel', n: pol, l: 'Polizei ' + pol, ic: 'local_police' }, { t: 'tool', k: 'nums', l: 'Notfall-Seite', ic: 'sos' }] };
+}
+function manual(list) {
+  const h = list[0];
+  return { html: `${h.warn ? `<p class="tag2 red" style="display:block;font-size:13.5px;padding:8px 11px;line-height:1.35">${esc(h.warn)}</p>` : ''}<p><b>${esc(h.t)}</b></p><ul>${h.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ul>${h.shop ? `<p><b>Werkstatt:</b> ${esc(h.shop)}</p>` : ''}`,
+    acts: (h.id === 'gas' ? [{ t: 'tel', n: '112', l: 'Feuerwehr 112', ic: 'emergency' }] : []).concat(h.tool ? [{ t: 'tool', k: h.tool, l: 'Pannenhilfe', ic: 'support_agent' }] : [], [{ t: 'manual', q: h.t.split(/[ ,:]/)[0], l: 'Im Handbuch', ic: 'handyman' }]) };
+}
+
+// ---------- Route ----------
+async function route(dest) {
+  const pos = A.me;
+  const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(dest)}&limit=3&lang=de` + (pos ? `&lat=${pos[1].toFixed(3)}&lon=${pos[0].toFixed(3)}` : '');
+  const j = await (await fetch(u)).json();
+  const f = (j.features || [])[0];
+  if (!f) return { html: `<p>„${esc(dest)}“ habe ich nicht gefunden. Versuch es mit Ort und Land.</p>`, acts: [{ t: 'tool', k: 'route', l: 'Navigation öffnen', ic: 'navigation' }] };
+  const p = f.properties, [lon, lat] = f.geometry.coordinates, name = p.name || dest, sub = [p.city || p.town || p.village, p.state, p.country].filter(x => x && x !== name).join(', ');
+  return { html: `<p>Ziel: <b>${esc(name)}</b>${sub ? ' – ' + esc(sub) : ''}${pos ? ` (${kmTxt(A.km(pos, [lon, lat]))} Luftlinie)` : ''}.</p><p>Die Navigation rechnet die Route für dein Fahrzeug (Höhe, Gewicht, Länge).</p>`,
+    acts: [{ t: 'route', lat, lon, name, sub, l: 'Route starten', ic: 'navigation' }] };
+}
+
+// ---------- Werkzeuge ----------
+const TOOLS = [[/uebersetz|was heisst|wie sagt man|sprachhilfe|auf (englisch|franzoesisch|italienisch|spanisch|niederlaendisch|portugiesisch)/, 'lang', 'Sprachhilfe', 'translate', 'Die Sprachhilfe hat die wichtigsten Sätze für unterwegs in 6 Sprachen – mit Vorlesen und Großanzeige zum Zeigen.'],
+  [/nivellier|waagerecht|schief|keile|auffahrkeil/, 'level', 'Nivellieren', 'straighten', 'Leg das Handy flach hin – die Wasserwaage zeigt, an welchem Rad du wie viele Zentimeter anheben musst.'],
+  [/solar|batterie (reicht|haelt)|wie lange (reicht|haelt) die batterie|strombedarf/, 'solar', 'Solar & Batterie', 'solar_power', 'Der Solar-Rechner schätzt Ertrag, Verbrauch und wie viele Tage deine Batterie reicht.'],
+  [/packliste|einpacken|was mitnehmen/, 'pack', 'Packliste', 'luggage', 'Deine Packliste zum Abhaken.'],
+  [/checkliste|abfahrt|losfahren/, 'check', 'Abfahrts-Checkliste', 'checklist', 'Vor dem Losfahren alles abhaken: Stützen, Fenster, Gas, Kabel …'],
+  [/tagebuch/, 'diary', 'Reisetagebuch', 'menu_book', 'Im Reisetagebuch hältst du Tage mit Ort, Text und Fotos fest.'],
+  [/tuev|\bhu\b|gaspruefung|wartung|dichtigkeit|faellig/, 'tuev', 'TÜV & Wartung', 'build', 'Unter TÜV & Wartung trägst du HU, Gasprüfung, Dichtigkeitsprüfung und Service ein – die App erinnert dich.'],
+  [/ferien|feiertag|schulferien|hauptsaison/, 'season', 'Saison-Kalender', 'calendar_month', 'Der Saison-Kalender zeigt Schulferien und Feiertage je Land und Region für die nächsten 12 Monate.'],
+  [/wunschliste|gemerkt/, 'wish', 'Wunschliste', 'favorite', 'Deine gemerkten Ziele.'],
+  [/meine plaetze|eigene plaetze/, 'mine', 'Meine Plätze', 'bookmark', 'Deine eigenen Plätze mit Fotos und Bewertung.'],
+  [/fahrzeug|masse|gewicht|hoehe|breite/, 'veh', 'Fahrzeuge', 'airport_shuttle', 'Hier stellst du dein Fahrzeug mit Maßen und Gewicht ein – Navigation, Maut und Bußgeld richten sich danach.']];
+const HELP = `<p>Ich bin der kostenlose Camper-Helfer. Ich beantworte Fragen mit den Daten der App, zum Beispiel:</p><ul>
+  <li>„Kostenloser Stellplatz in der Nähe“, „Stellplatz mit Strom“</li><li>„Wo kann ich entsorgen?“, „LPG-Tankstelle“, „Supermarkt“</li>
+  <li>„Wie wird das Wetter?“</li><li>„Maut in Österreich“, „Bußgeld Italien“, „20 km/h zu schnell außerorts“</li>
+  <li>„Notruf hier“, „Kühlschrank kühlt nicht“, „Reifenpanne“</li><li>„Route nach Cochem“</li></ul>
+  <p>Für alles andere gebe ich deine Frage an deine KI-App weiter (Gemini, Claude oder ChatGPT – die kostenlose Version reicht).</p>`;
+
+async function helper(q) {
+  const n = norm(q);
+  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim())) return { html: HELP, acts: [] };
+  const man = A.manual ? A.manual.find(n) : [];
+  if (man.length && man[0].id === 'gas') return manual(man);
+  if (/notruf|notfall|unfall|krankenwagen|rettungsdienst|feuerwehr|\b112\b|polizei.*(nummer|rufen|anrufen)|notrufnummer/.test(n)) return sos(n);
+  if (man.length && /reifen|platten|plattfuss/.test(n)) return manual(man.filter(h => h.id === 'tyre').concat(man));
+  if (/panne|liegengeblieben|abschlepp|\badac\b|pannenhilfe|pannendienst/.test(n)) return { html: '<p>Bei einer Panne: Warnblinker an, Warnweste anziehen, alle hinter die Leitplanke, Warndreieck aufstellen. Dann die Pannenhilfe rufen.</p>', acts: [{ t: 'tool', k: 'breakdown', l: 'Pannenhilfe-Nummern', ic: 'support_agent' }, { t: 'tel', n: '+49 89 20 20 40 00', l: 'ADAC', ic: 'call' }] };
+  if (/was heisst|wie sagt man|uebersetz|auf (englisch|franzoesisch|italienisch|spanisch|niederlaendisch|hollaendisch|portugiesisch)\b/.test(n)) return { html: `<p>${esc(TOOLS[0][4])}</p>`, acts: [{ t: 'tool', k: 'lang', l: 'Sprachhilfe', ic: 'translate' }] };
+  const placeHit = PLACES.find(([re]) => re.test(n));
+  if (man.length && !(placeHit && /\bwo\b|naechste|in der naehe/.test(n))) return manual(man);
+  if (/maut|vignette|go-?box|psva|peage|autobahngebuehr|pickerl/.test(n)) return toll(n);
+  if (/bussgeld|strafe|blitzer|geblitzt|zu schnell|knoellchen|strafzettel|promille|alkohol|handy am steuer|falsch ?park|rotlicht|rote ampel/.test(n)) return fine(n);
+  if (/tempolimit|wie schnell darf|hoechstgeschwindigkeit|geschwindigkeitsbegrenzung/.test(n)) return speed(n);
+  if (/wetter|regen|regnet|temperatur|\bsonne|\bwind|gewitter|vorhersage|wie warm|wie kalt|\bfrost/.test(n)) return weather();
+  const rt = q.match(/(?:route|navigation|navi|fahr(?:e|en)?|wie komme ich|wie weit ist es|bring mich)\b.*?\b(?:nach|zu|zum|zur|bis)\s+(.{2,60})$/i);
+  if (rt && !(placeHit && /naechst|in der naehe/.test(n))) return route(rt[1].replace(/[?!.]+$/, '').trim());
+  if (placeHit) return places(placeHit[1], n, q);
+  const tl = TOOLS.find(([re]) => re.test(n));
+  if (tl) return { html: `<p>${esc(tl[4])}</p>`, acts: [{ t: 'tool', k: tl[1], l: tl[2], ic: tl[3] }] };
+  return { html: '<p>Dazu habe ich keine eingebaute Antwort. Deine kostenlose KI-App kann das beantworten – ich gebe die Frage mit deinem Fahrzeug und Ort dorthin weiter.</p>', acts: [], miss: true };
+}
+
+// ---------- Frage an die KI-App weitergeben (kostenlos) ----------
+async function askText(q) {
+  const v = A.vehicle ? A.vehicle() : null, lines = ['Ich bin mit dem Wohnmobil unterwegs.'];
+  const de = (x, d) => Number(x).toFixed(d).replace('.', ',');
+  if (v) lines.push(`Fahrzeug: ${v.name}, ${de(v.height, 2)} m hoch, ${de(v.width, 2)} m breit, ${de(v.length, 1)} m lang, ${de(v.weight, 1)} t.`);
+  if (S.ctx && A.me) {
+    const pl = await Promise.race([A.revGeo(A.me[1], A.me[0]), A.sleep(3000).then(() => '')]), cc = A.sos ? A.sos.country() : '';
+    if (pl) lines.push(`Ich bin gerade ungefähr in: ${pl}${cc ? ' (' + cName(cc) + ')' : ''}.`);
+  }
+  lines.push('', 'Meine Frage: ' + q, '', 'Bitte antworte kurz und praktisch auf Deutsch.');
+  return lines.join('\n');
+}
+async function askApp(q) {
+  if (!q) return;
+  const text = await askText(q), B = window.CamperBridge;
+  try { if (window.AndroidBridge && AndroidBridge.copyText) AndroidBridge.copyText(text); else if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {}); } catch (e) {}
+  if (B && B.shareText) { B.shareText(text, 'Frage an deine KI-App'); toast('Die Frage ist auch kopiert – zur Not in der KI-App einfügen', 3500); return; }
+  if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
+  toast('Frage kopiert – in deiner KI-App einfügen', 3500);
+}
+
+// ---------- Direkte KI mit eigenem Schlüssel (freiwillige Aufrüstung) ----------
 async function context() {
   const v = A.vehicle ? A.vehicle() : null, lines = [];
   lines.push('Heute: ' + new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.');
@@ -34,8 +230,6 @@ const SYSTEM = `Du bist der Camping-Assistent der „Camper App“ für Reisen m
 Berücksichtige die Maße und das Gewicht des Fahrzeugs bei Straßen, Plätzen, Fähren und Regeln (z. B. über 3,5 t).
 Erfinde keine Plätze, Adressen, Preise oder Öffnungszeiten. Nutze bevorzugt die mitgeschickten Orte aus der Karte und nenne sie mit genau diesem Namen. Wenn du unsicher bist, sag es und empfiehl, es vor Ort oder beim Betreiber zu prüfen.
 Bei Gasgeruch, Gas- oder 230-V-Problemen zuerst auf Sicherheit hinweisen und einen Fachbetrieb empfehlen. Bei Notfällen: Notruf 112.`;
-
-// ---------- Anfrage ----------
 function errText(code, text) {
   let msg = ''; try { const j = JSON.parse(text); msg = (j.error && (j.error.message || j.error.type)) || j.message || ''; } catch (e) { msg = String(text || '').slice(0, 160); }
   if (code === 0) return 'Keine Verbindung zum KI-Dienst. Internet prüfen und nochmal versuchen.';
@@ -66,18 +260,24 @@ async function askGemini(sys, msgs) {
   if (!t) throw new Error(c && c.finishReason === 'SAFETY' ? 'Der Anbieter hat die Antwort blockiert. Bitte anders fragen.' : 'Keine Antwort erhalten.');
   return t;
 }
+
+// ---------- Senden ----------
 async function send(q) {
   q = (q || '').trim(); if (!q || busy) return;
-  if (!key()) { settings(); toast('Bitte zuerst einen Schlüssel eintragen'); return; }
   busy = true; chat.push({ role: 'user', text: q, t: Date.now() }); saveChat(); render(true);
   try {
-    const sys = SYSTEM + '\n\n' + await context();
-    const msgs = chat.filter(m => m.role !== 'err').slice(-12);
-    const a = S.prov === 'gemini' ? await askGemini(sys, msgs) : await askClaude(sys, msgs);
-    const near = lastNear.filter(o => o.name.length > 3 && a.includes(o.name)).slice(0, 6).map(o => ({ name: o.name, kind: o.kind, lat: o.lat, lon: o.lon }));
-    chat.push({ role: 'assistant', text: a, t: Date.now(), near });
+    if (keyMode()) {
+      const sys = SYSTEM + '\n\n' + await context();
+      const msgs = chat.filter(m => m.role === 'user' || m.role === 'assistant').slice(-12);
+      const a = S.prov === 'gemini' ? await askGemini(sys, msgs) : await askClaude(sys, msgs);
+      const near = lastNear.filter(o => o.name.length > 3 && a.includes(o.name)).slice(0, 6).map(o => ({ t: 'place', name: o.name, sub: o.kind, lat: o.lat, lon: o.lon, l: o.name, ic: 'location_on' }));
+      chat.push({ role: 'assistant', text: a, acts: near, t: Date.now() });
+    } else {
+      const r = await helper(q);
+      chat.push({ role: 'help', html: r.html, acts: r.acts || [], q, miss: !!r.miss, t: Date.now() });
+    }
   } catch (e) {
-    chat.push({ role: 'err', text: e.name === 'AbortError' ? 'Die Antwort hat zu lange gedauert. Bitte nochmal versuchen.' : (e.message || 'Unbekannter Fehler'), t: Date.now() });
+    chat.push({ role: 'err', text: e.name === 'AbortError' ? 'Die Antwort hat zu lange gedauert. Bitte nochmal versuchen.' : (e.message || 'Das hat gerade nicht geklappt – Internet prüfen.'), q, t: Date.now() });
   }
   busy = false; saveChat(); render(true);
 }
@@ -88,62 +288,83 @@ function md(t) {
   esc(t).split('\n').forEach(line => {
     const l = line.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.+)$/, '<b>$1</b>');
     const m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
-    if (m) { if (!list) { list = []; } list.push(`<li>${m[1]}</li>`); return; }
-    if (list) { out.push(`<ul style="margin:4px 0;padding-left:20px">${list.join('')}</ul>`); list = null; }
-    out.push(l.trim() ? `<p style="margin:4px 0">${l}</p>` : '');
+    if (m) { if (!list) list = []; list.push(`<li>${m[1]}</li>`); return; }
+    if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
+    out.push(l.trim() ? `<p>${l}</p>` : '');
   });
-  if (list) out.push(`<ul style="margin:4px 0;padding-left:20px">${list.join('')}</ul>`);
+  if (list) out.push(`<ul>${list.join('')}</ul>`);
   return out.join('');
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
 .aiw{display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
-.aib{max-width:88%;padding:10px 13px;border-radius:18px;line-height:1.45;font-size:15px;box-shadow:0 3px 10px rgba(21,93,166,.12)}
+.aib{max-width:92%;padding:10px 13px;border-radius:18px;line-height:1.45;font-size:15px;box-shadow:0 3px 10px rgba(21,93,166,.12)}
+.aib p{margin:4px 0}.aib ul{margin:4px 0;padding-left:20px}.aib li{margin:2px 0}
 .aib.u{align-self:flex-end;background:linear-gradient(180deg,#4DB0FA,#2490EC);color:#fff;border-bottom-right-radius:6px}
 .aib.a{align-self:flex-start;background:rgba(255,255,255,.9);border:1px solid #fff;border-bottom-left-radius:6px}
 .aib.e{align-self:flex-start;background:#fde3e1;color:#b3261e}
-.aib .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.aib .tools button{border:1.5px solid #b4d3f1;background:#fff;border-radius:14px;padding:5px 10px;font-weight:700;color:var(--deep);font-size:13px;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
-.aib .tools .ms{font-size:17px}
+.aib .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.aib .tools button{border:1.5px solid #b4d3f1;background:#fff;border-radius:14px;padding:6px 10px;font-weight:700;color:var(--deep);font-size:13px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;max-width:100%;text-align:left}
+.aib .tools button.ask{background:linear-gradient(180deg,#4DB0FA,#2490EC);border-color:#1A6FC2;color:#fff}
+.aib .tools .ms{font-size:17px;flex:none}
 #aiIn{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:0;padding:8px 0 4px;background:linear-gradient(180deg,rgba(232,243,253,0),rgba(232,243,253,.96) 30%)}
 #aiIn textarea{flex:1;font:inherit;font-size:16px;padding:11px 12px;border-radius:16px;border:1.5px solid #b4d3f1;background:#fff;min-height:48px;max-height:140px;resize:none}
 #aiIn .b3{width:48px;height:48px;display:grid;place-items:center;color:var(--acc);border-radius:15px;flex:none}
 #aiIn .b3.on{color:#fff}
 .dots::after{content:'…';animation:aiDots 1.2s infinite steps(4)}@keyframes aiDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 </style>`);
+const QUICK = ['Kostenloser Stellplatz in der Nähe', 'Wo kann ich entsorgen?', 'Wie wird das Wetter?', 'Maut hier', 'Notrufnummern hier', 'Kühlschrank kühlt nicht', 'Was kannst du?'];
+const btn = (a, i, k) => `<button data-act="${i}|${k}"${k === 'ask' ? ' class="ask"' : ''}><span class="ms">${a.ic || 'arrow_forward'}</span>${esc(a.l)}</button>`;
 function bubbles() {
-  if (!chat.length) return `<div class="box"><h3>Frag einfach</h3><p style="margin:2px 0 8px">Zum Beispiel:</p><div class="chipsel">${QUICK.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
-  return chat.map((m, i) => m.role === 'user' ? `<div class="aib u">${esc(m.text)}</div>`
-    : m.role === 'err' ? `<div class="aib e">${esc(m.text)}</div>`
-    : `<div class="aib a">${md(m.text)}<div class="tools"><button data-say="${i}"><span class="ms">volume_up</span>Vorlesen</button><button data-copy="${i}"><span class="ms">content_copy</span>Kopieren</button>${(m.near || []).map((o, k) => `<button data-near="${i}|${k}"><span class="ms">location_on</span>${esc(o.name)}</button>`).join('')}</div></div>`).join('')
-    + (busy ? '<div class="aib a"><span class="dots">Denke nach</span></div>' : '');
+  if (!chat.length) return `<div class="box"><h3>Frag einfach</h3><p style="margin:2px 0 8px">${keyMode() ? 'Die KI antwortet direkt hier.' : 'Kostenlos und ohne Anmeldung. Zum Beispiel:'}</p><div class="chipsel">${QUICK.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
+  return chat.map((m, i) => {
+    if (m.role === 'user') return `<div class="aib u">${esc(m.text)}</div>`;
+    if (m.role === 'err') return `<div class="aib e">${esc(m.text)}${m.q ? `<div class="tools">${btn({ l: 'KI-App fragen', ic: 'smart_toy' }, i, 'ask')}</div>` : ''}</div>`;
+    const acts = (m.acts || []).map((a, k) => btn(a, i, k)).join('');
+    const own = m.role === 'help'
+      ? btn({ l: m.miss ? 'KI-App fragen (kostenlos)' : 'KI-App fragen', ic: 'smart_toy' }, i, 'ask')
+      : btn({ l: 'Vorlesen', ic: 'volume_up' }, i, 'say') + btn({ l: 'Kopieren', ic: 'content_copy' }, i, 'copy');
+    return `<div class="aib a">${m.role === 'help' ? m.html : md(m.text)}<div class="tools">${acts}${own}</div></div>`;
+  }).join('') + (busy ? `<div class="aib a"><span class="dots">${keyMode() ? 'Denke nach' : 'Suche'}</span></div>` : '');
 }
 let body = null;
 function render(scroll) {
   if (!body || !A.page.isOpen || !$('#aiList')) return;
   $('#aiList').innerHTML = bubbles();
-  const sb = $('#aiSend'); if (sb) sb.disabled = busy;
   if (scroll) body.scrollTop = body.scrollHeight;
 }
+function doAct(m, k) {
+  if (k === 'ask') { askApp(m.q); return; }
+  if (k === 'say') { say(m.text); return; }
+  if (k === 'copy') { copy(m.text); return; }
+  const a = (m.acts || [])[+k]; if (!a) return;
+  if (a.t === 'tool') { if (A.tools[a.k]) A.tools[a.k](); return; }
+  if (a.t === 'manual') { if (A.manual) A.manual.open(a.q); return; }
+  if (a.t === 'tel') { location.href = A.sos ? A.sos.tel(a.n) : 'tel:' + a.n; return; }
+  if (a.t === 'url') { window.open(a.url, '_blank'); return; }
+  if (a.t === 'route') { A.routeTo({ name: a.name, sub: a.sub, lat: a.lat, lon: a.lon }); return; }
+  A.page.close();
+  if (a.t === 'item') { if (!A.openItem(a.u)) { A.map.flyTo({ center: [a.lon, a.lat], zoom: Math.max(A.map.getZoom(), 13) }); A.showPlace({ name: a.name, sub: a.sub, lat: a.lat, lon: a.lon }); } return; }
+  if (a.t === 'place') { A.map.flyTo({ center: [a.lon, a.lat], zoom: Math.max(A.map.getZoom(), 13) }); A.showPlace({ name: a.name, sub: a.sub, lat: a.lat, lon: a.lon }); return; }
+  if (a.t === 'wx') { A.weather(a.lon, a.lat); return; }
+  if (a.t === 'layer') { A.toggleLayer(a.k); return; }
+}
 function open() {
-  body = A.page.open('KI-Assistent', `<div class="seg" style="justify-content:space-between;align-items:center"><span class="muted">${esc(PROV[S.prov].name)} · ${esc(model())}</span>
-      <span style="display:flex;gap:7px"><button class="b3" id="aiNew" style="padding:8px 12px;font-weight:700;color:var(--deep)"><span class="ms" style="font-size:19px;vertical-align:-4px">add_comment</span> Neu</button><button class="b3" id="aiSet" style="padding:8px 12px;color:var(--acc)" aria-label="Einstellungen"><span class="ms" style="font-size:20px">settings</span></button></span></div>
-    ${key() ? '' : `<div class="box"><h3>Einmal einrichten</h3><p style="margin:2px 0">Der Assistent braucht einen eigenen Schlüssel von Anthropic (Claude) oder Google (Gemini). Die Nutzung rechnet der Anbieter über dein Konto ab.</p><div class="btns"><button class="b3 btn on" id="aiSetup"><span class="ms">key</span>Schlüssel eintragen</button></div></div>`}
+  body = A.page.open('Assistent', `<div class="seg" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><span class="muted" style="min-width:0">${keyMode() ? esc(PROV[S.prov].name) + ' · ' + esc(model()) : 'Kostenlos · ohne Anmeldung'}</span>
+      <span style="display:flex;gap:7px;flex:none"><button class="b3" id="aiNew" style="padding:8px 12px;font-weight:700;color:var(--deep)"><span class="ms" style="font-size:19px;vertical-align:-4px">add_comment</span> Neu</button><button class="b3" id="aiSet" style="padding:8px 12px;color:var(--acc)" aria-label="Einstellungen"><span class="ms" style="font-size:20px">settings</span></button></span></div>
     <div class="aiw" id="aiList"></div>
     <div id="aiIn"><textarea id="aiQ" rows="1" placeholder="Frage stellen …"></textarea>${window.AndroidBridge && AndroidBridge.listen ? '<button class="b3" id="aiMic" aria-label="Sprechen"><span class="ms">mic</span></button>' : ''}<button class="b3 on" id="aiSend" aria-label="Senden"><span class="ms">send</span></button></div>`);
   render(true);
   const q = $('#aiQ');
+  const go = () => { const t = q.value; q.value = ''; q.oninput(); send(t); };
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(140, q.scrollHeight) + 'px'; };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } };
-  const go = () => { const t = q.value; q.value = ''; q.oninput(); send(t); };
   body.onclick = e => {
     const qq = e.target.closest('[data-q]'); if (qq) { send(qq.dataset.q); return; }
     if (e.target.closest('#aiSend')) { go(); return; }
-    if (e.target.closest('#aiSet') || e.target.closest('#aiSetup')) { settings(); return; }
+    if (e.target.closest('#aiSet')) { settings(); return; }
     if (e.target.closest('#aiNew')) { chat = []; saveChat(); render(); return; }
     if (e.target.closest('#aiMic')) { listen(); return; }
-    const s = e.target.closest('[data-say]'); if (s) { say(chat[+s.dataset.say].text); return; }
-    const c = e.target.closest('[data-copy]'); if (c) { copy(chat[+c.dataset.copy].text); return; }
-    const n = e.target.closest('[data-near]'); if (n) { const [i, k] = n.dataset.near.split('|'), o = chat[+i].near[+k]; A.page.close(); A.map.flyTo({ center: [o.lon, o.lat], zoom: Math.max(A.map.getZoom(), 13) }); A.showPlace({ name: o.name, sub: o.kind, lat: o.lat, lon: o.lon }); }
+    const a = e.target.closest('[data-act]'); if (a) { const [i, k] = a.dataset.act.split('|'); if (chat[+i]) doAct(chat[+i], k); }
   };
 }
 const plain = t => t.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^\s*[-*•]\s+/gm, '');
@@ -159,35 +380,44 @@ function copy(t) {
 function listen() {
   const mic = $('#aiMic'); if (!mic) return;
   window.naviVoiceState = st => { const m = $('#aiMic'); if (m) m.classList.toggle('on', st === 'listen'); };
-  window.naviVoice = (text, err) => { const m = $('#aiMic'); if (m) m.classList.remove('on'); text = (text || '').split('\n')[0].trim(); if (text) { const q = $('#aiQ'); if (q) { q.value = text; q.oninput(); } send(text); if (q) q.value = ''; } else if (err) toast(err); };
+  window.naviVoice = (text, err) => { const m = $('#aiMic'); if (m) m.classList.remove('on'); text = (text || '').split('\n')[0].trim(); if (text) send(text); else if (err) toast(err); };
   mic.classList.add('on');
   try { AndroidBridge.listen(); } catch (e) { mic.classList.remove('on'); toast('Spracheingabe nicht verfügbar'); }
 }
 
 // ---------- Einstellungen ----------
 function settings() {
-  const b = A.page.open('KI-Assistent einrichten', '', () => setTimeout(open, 0));
+  const b = A.page.open('Assistent – Einstellungen', '', () => setTimeout(open, 0));
+  let showUp = keyMode() || !!key();
   const render = () => {
     const P = PROV[S.prov];
-    b.innerHTML = `<div class="box"><h3>Anbieter</h3><div class="seg">${Object.entries(PROV).map(([k, p]) => `<button class="b3${S.prov === k ? ' on' : ''}" data-p="${k}">${esc(p.name)}</button>`).join('')}</div>
-      <div class="fld"><label for="aiModel">Modell</label><select id="aiModel">${P.models.map(([id, l]) => `<option value="${id}"${model() === id ? ' selected' : ''}>${esc(l)}</option>`).join('')}${S.model && !P.models.some(m => m[0] === S.model) ? `<option value="${esc(S.model)}" selected>${esc(S.model)}</option>` : ''}</select></div>
-      <div class="fld"><label for="aiOwn">Anderes Modell (optional, Modell-ID)</label><input id="aiOwn" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.model && !P.models.some(m => m[0] === S.model) ? S.model : '')}"></div>
-      <div class="fld"><label for="aiKey">Schlüssel (${esc(P.keyHint)})</label><div style="display:flex;gap:8px"><input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.keys[S.prov] || '')}" style="flex:1"><button class="b3" id="aiEye" style="width:46px;height:46px;display:grid;place-items:center;color:var(--acc);border-radius:14px;flex:none" aria-label="Schlüssel zeigen"><span class="ms">visibility</span></button></div></div>
-      <a class="osm" href="${P.keyUrl}" target="_blank" rel="noopener">Schlüssel bekommst du hier: ${esc(P.keyUrl.replace('https://', ''))}</a>
-      <div class="btns"><button class="b3 btn on" id="aiSave"><span class="ms">check</span>Speichern</button>${S.keys[S.prov] ? '<button class="b3 btn" id="aiDelKey"><span class="ms">delete</span>Schlüssel löschen</button>' : ''}</div></div>
-      <div class="box"><h3>Was mitgeschickt wird</h3>
-        <div class="ckrow"><button class="ck${S.ctx ? ' on' : ''}" id="aiCtx" aria-label="Standort und Karte mitsenden"><span class="ms">check</span></button><span class="tx">Ungefährer Standort (auf etwa 1 km gerundet), Ortsname und die Orte aus der Karte</span></div>
-        <p class="muted">Immer dabei: Datum und die Maße deines aktiven Fahrzeugs. Deine Fragen gehen an den gewählten Anbieter. Der Schlüssel und der Verlauf bleiben nur auf diesem Handy.</p></div>
-      <p class="muted">Die Nutzung wird vom Anbieter über dein Konto abgerechnet – Preise und eventuelle Gratis-Kontingente stehen beim Anbieter. KI-Antworten können falsch sein: Regeln, Preise und Öffnungszeiten vor Ort prüfen.</p>`;
+    b.innerHTML = `<div class="box"><h3>Kostenlos (Grundausstattung)</h3>
+        <p style="margin:2px 0 6px">Ohne Anmeldung und ohne Schlüssel:</p>
+        <ul style="margin:0 0 4px;padding-left:20px;line-height:1.45"><li><b>Camper-Helfer:</b> antwortet sofort mit den Daten der App – Plätze, Versorgung, Wetter, Maut, Bußgeld, Notruf, Handbuch, Route.</li>
+        <li><b>KI-App fragen:</b> gibt deine Frage mit Fahrzeug und Ort an deine KI-App weiter (Gemini, Claude oder ChatGPT). Die kostenlose Version der App reicht.</li></ul>
+        <div class="ckrow"><button class="ck${S.ctx ? ' on' : ''}" id="aiCtx" aria-label="Ort mitgeben"><span class="ms">check</span></button><span class="tx">Ungefähren Ort mitgeben (beim Weitergeben nur der Ortsname)</span></div></div>
+      <details class="box"${showUp ? ' open' : ''} id="aiUp"><summary style="font-weight:800;cursor:pointer;color:var(--deep);min-height:26px">Aufrüsten (freiwillig): eigener KI-Schlüssel</summary>
+        <p style="margin:8px 0">Nur wenn du möchtest: Mit einem eigenen Schlüssel antwortet die KI direkt hier in der App und kennt die Orte auf deiner Karte. Der Anbieter rechnet die Nutzung über dein Konto ab.</p>
+        <div class="seg">${Object.entries(PROV).map(([k, p]) => `<button class="b3${S.prov === k ? ' on' : ''}" data-p="${k}">${esc(p.name)}</button>`).join('')}</div>
+        <div class="fld"><label for="aiModel">Modell</label><select id="aiModel">${P.models.map(([id, l]) => `<option value="${id}"${model() === id ? ' selected' : ''}>${esc(l)}</option>`).join('')}${S.model && !P.models.some(m => m[0] === S.model) ? `<option value="${esc(S.model)}" selected>${esc(S.model)}</option>` : ''}</select></div>
+        <div class="fld"><label for="aiOwn">Anderes Modell (optional, Modell-ID)</label><input id="aiOwn" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.model && !P.models.some(m => m[0] === S.model) ? S.model : '')}"></div>
+        <div class="fld"><label for="aiKey">Schlüssel (${esc(P.keyHint)})</label><div style="display:flex;gap:8px"><input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.keys[S.prov] || '')}" style="flex:1"><button class="b3" id="aiEye" style="width:46px;height:46px;display:grid;place-items:center;color:var(--acc);border-radius:14px;flex:none" aria-label="Schlüssel zeigen"><span class="ms">visibility</span></button></div></div>
+        <a class="osm" href="${P.keyUrl}" target="_blank" rel="noopener">Schlüssel gibt es hier: ${esc(P.keyUrl.replace('https://', ''))}</a>
+        <div class="ckrow"><button class="ck${S.mode === 'key' ? ' on' : ''}" id="aiUse" aria-label="Schlüssel verwenden"><span class="ms">check</span></button><span class="tx">Schlüssel verwenden (sonst bleibt alles kostenlos)</span></div>
+        ${S.keys[S.prov] ? '<div class="btns"><button class="b3 btn" id="aiDelKey"><span class="ms">delete</span>Schlüssel löschen</button></div>' : ''}
+        <p class="muted">Der Schlüssel und der Verlauf bleiben nur auf diesem Handy. KI-Antworten können falsch sein – Regeln, Preise und Öffnungszeiten vor Ort prüfen.</p></details>
+      <div class="btns"><button class="b3 btn on" id="aiSave"><span class="ms">check</span>Fertig</button></div>`;
   };
-  const grab = () => { S.keys[S.prov] = $('#aiKey').value.trim(); const own = $('#aiOwn').value.trim(); S.model = own || $('#aiModel').value; if (S.model === PROV[S.prov].models[0][0]) S.model = ''; };
+  const grab = () => { if (!$('#aiKey')) return; S.keys[S.prov] = $('#aiKey').value.trim(); const own = $('#aiOwn').value.trim(); S.model = own || $('#aiModel').value; if (S.model === PROV[S.prov].models[0][0]) S.model = ''; };
   render();
   b.onclick = e => {
+    if (e.target.closest('summary')) { showUp = !$('#aiUp').open; return; }
     const p = e.target.closest('[data-p]'); if (p) { grab(); S.prov = p.dataset.p; S.model = ''; save(); render(); return; }
     if (e.target.closest('#aiEye')) { const k = $('#aiKey'); k.type = k.type === 'password' ? 'text' : 'password'; return; }
     if (e.target.closest('#aiCtx')) { S.ctx = !S.ctx; save(); e.target.closest('#aiCtx').classList.toggle('on', S.ctx); return; }
-    if (e.target.closest('#aiDelKey')) { delete S.keys[S.prov]; save(); render(); toast('Schlüssel gelöscht'); return; }
-    if (e.target.closest('#aiSave')) { grab(); save(); toast(key() ? 'Gespeichert' : 'Gespeichert – ohne Schlüssel geht es noch nicht'); A.page.close(); }
+    if (e.target.closest('#aiUse')) { grab(); if (S.mode !== 'key' && !key()) { toast('Erst einen Schlüssel eintragen'); return; } S.mode = S.mode === 'key' ? 'free' : 'key'; save(); render(); return; }
+    if (e.target.closest('#aiDelKey')) { delete S.keys[S.prov]; S.mode = 'free'; save(); render(); toast('Schlüssel gelöscht – der Assistent ist wieder kostenlos'); return; }
+    if (e.target.closest('#aiSave')) { grab(); if (S.mode === 'key' && !key()) S.mode = 'free'; save(); A.page.close(); }
   };
 }
 A.tools.ai = open;
