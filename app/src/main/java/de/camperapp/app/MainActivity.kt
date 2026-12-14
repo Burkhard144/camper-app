@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -20,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
 
 /**
  * Camper App – die Oberfläche ist eine Web-Seite (assets/www) in einer eingebauten Web-Ansicht.
@@ -40,10 +42,10 @@ class MainActivity : AppCompatActivity() {
         if (!ok) toast("Ohne Standortfreigabe zeigt die Karte deinen Standort nicht")
     }
 
-    // Diese Dienste lädt die App selbst und gibt die Antwort mit Freigabe (CORS) an die Seite weiter:
-    // Kartenbilder ohne Freigabe sowie die Ortsdaten (Overpass), deren Fehlerseiten keine Freigabe haben
-    private val proxyHosts = setOf("tilecache.rainviewer.com", "tile.waymarkedtrails.org",
-        "overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems")
+    // Kartenbilder dieser Dienste kommen ohne Freigabe (CORS): die App lädt sie selbst und gibt sie weiter
+    private val proxyHosts = setOf("tilecache.rainviewer.com", "tile.waymarkedtrails.org")
+    // Ortsdaten-Server (Overpass): Anfragen stellt Android selbst, per POST mit Kennung und Referer
+    private val overpassHosts = setOf("overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems")
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +68,8 @@ class MainActivity : AppCompatActivity() {
             // eigene Kennung, damit die freien Kartendienste die App erkennen (Nutzungsbedingungen)
             userAgentString = "$userAgentString CamperApp/${appVersion()}"
         }
+
+        web.addJavascriptInterface(Bridge(), "CamperBridge")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
@@ -124,6 +128,42 @@ class MainActivity : AppCompatActivity() {
         packageManager.getPackageInfo(packageName, 0).versionName ?: ""
     } catch (_: Exception) { "" }
 
+    private fun ua() = "CamperApp/" + appVersion() + " (Android; +https://github.com/Burkhard144/camper-app)"
+
+    /** Wird aus der Web-Seite als window.CamperBridge aufgerufen */
+    inner class Bridge {
+        /** Overpass-Abfrage im Hintergrund; das Ergebnis geht an window.camperNative(id, status, text) */
+        @JavascriptInterface
+        fun post(id: String, url: String, body: String) {
+            Thread {
+                var code = 0
+                var text = ""
+                try {
+                    val u = java.net.URL(url)
+                    if (u.protocol != "https" || u.host !in overpassHosts) throw IllegalArgumentException("Adresse nicht erlaubt")
+                    val c = u.openConnection() as java.net.HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.doOutput = true
+                    c.connectTimeout = 12000; c.readTimeout = 40000
+                    c.setRequestProperty("User-Agent", ua())
+                    c.setRequestProperty("Referer", "https://github.com/Burkhard144/camper-app")
+                    c.setRequestProperty("Accept", "application/json")
+                    c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    code = c.responseCode
+                    val bytes = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+                    text = String(bytes, Charsets.UTF_8)
+                    c.disconnect()
+                } catch (e: Exception) {
+                    code = 0
+                    text = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+                }
+                val js = "window.camperNative && window.camperNative(" + JSONObject.quote(id) + "," + code + "," + JSONObject.quote(text) + ")"
+                runOnUiThread { web.evaluateJavascript(js, null) }
+            }.start()
+        }
+    }
+
     private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
 
     /** Telefon, Navi (geo:), Webseiten usw. in der passenden App öffnen */
@@ -143,7 +183,7 @@ class MainActivity : AppCompatActivity() {
     private fun proxy(url: String): WebResourceResponse? = try {
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         c.connectTimeout = 12000; c.readTimeout = 40000
-        c.setRequestProperty("User-Agent", "CamperApp/" + appVersion() + " (Android; github.com/Burkhard144/camper-app)")
+        c.setRequestProperty("User-Agent", ua())
         val code = c.responseCode
         val body = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
         val type = c.contentType?.substringBefore(';') ?: "image/png"

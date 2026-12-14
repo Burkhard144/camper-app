@@ -285,21 +285,70 @@ function shade(hex,p){ const n=parseInt(hex.slice(1),16); const f=v=>Math.max(0,
 const OVP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 let ovI=0;
 const host=u=>new URL(u).hostname.replace(/^overpass\./,'');
+// In der Android-App stellt Android die Anfrage selbst (mit Kennung und Referer, wie es die Overpass-Regeln verlangen).
+// Im Browser geht es direkt per fetch.
+const NATIVE=!!(window.CamperBridge && CamperBridge.post);
+const pend=new Map(); let nid=0;
+window.camperNative=(id,code,text)=>{ const f=pend.get(id); if (f){ pend.delete(id); f({code,text}); } };
+function nativePost(url,body,ms){
+  return new Promise((res,rej)=>{ const id='n'+(++nid);
+    const to=setTimeout(()=>{ pend.delete(id); const e=new Error('Zeitüberschreitung'); e.name='AbortError'; rej(e); },ms);
+    pend.set(id,r=>{ clearTimeout(to); res(r); });
+    try{ CamperBridge.post(id,url,body); }catch(e){ clearTimeout(to); pend.delete(id); rej(e); } });
+}
+async function postOverpass(url,ql,ms){
+  const body='data='+encodeURIComponent(ql);
+  if (NATIVE){ const r=await nativePost(url,body,ms); return {status:r.code,ok:r.code>=200&&r.code<300,text:r.text}; }
+  const ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),ms);
+  try{ const r=await fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+    return {status:r.status,ok:r.ok,text:await r.text()}; }
+  finally{ clearTimeout(to); }
+}
+const snip=t=>String(t||'').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,70);
 async function overpass(ql){
   const errs=[];
   for (let a=0;a<OVP.length;a++){
-    const k=(ovI+a)%OVP.length, ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),30000);
+    const k=(ovI+a)%OVP.length, h=host(OVP[k]);
     try{
-      // GET statt POST: so stellt die Android-App die Anfrage selbst (keine Sperre durch fehlende CORS-Freigabe)
-      const r=await fetch(OVP[k]+'?data='+encodeURIComponent(ql),{signal:ctrl.signal});
-      clearTimeout(to);
-      if (r.ok){ const j=await r.json();
-        if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements&&j.elements.length)){ errs.push(host(OVP[k])+': überlastet'); continue; }
+      const r=await postOverpass(OVP[k],ql,30000);
+      if (!r.status){ errs.push(h+': nicht erreichbar'+(r.text?' ('+snip(r.text).slice(0,40)+')':'')); continue; }
+      if (r.ok){
+        let j; try{ j=JSON.parse(r.text); }catch(e){ errs.push(h+': ungültige Antwort „'+snip(r.text)+'“'); continue; }
+        if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements&&j.elements.length)){ errs.push(h+': überlastet'); continue; }
         ovI=k; return j; }
-      errs.push(host(OVP[k])+': Fehler '+r.status); if (r.status===400) break; await sleep(r.status===429?2500:800);
-    }catch(e){ clearTimeout(to); errs.push(host(OVP[k])+': '+(e.name==='AbortError'?'Zeitüberschreitung':e.name==='SyntaxError'?'ungültige Antwort':navigator.onLine===false?'offline':'nicht erreichbar')); }
+      errs.push(h+': Fehler '+r.status); if (r.status===400) break; await sleep(r.status===429?2500:800);
+    }catch(e){ errs.push(h+': '+(e.name==='AbortError'?'Zeitüberschreitung':navigator.onLine===false?'offline':'nicht erreichbar')); }
   }
   throw new Error(errs.join(' · ')||'unbekannt');
+}
+
+// ---------- Ersatzdienst: Photon (komoot) findet Orte nach Art, aber nur mit Kurzinfos ----------
+function phTags(d){
+  const out=[];
+  for (const f of d.q||[]){
+    const conds=[...f.matchAll(/\["([^"]+)"(=|~|!~)"([^"]+)"\]/g)].filter(m=>m[2]!=='!~');
+    if (conds.length!==1) continue;                         // mehrere Bedingungen kann Photon nicht prüfen
+    const [,key,op,val]=conds[0];
+    if (op==='=') out.push(key+':'+val);
+    else { const m=val.match(/^\^\(([^)]+)\)\$$/); if (m) m[1].split('|').forEach(v=>out.push(key+':'+v)); }
+  }
+  return d.f ? [] : out;                                    // Preisfilter usw. geht mit Photon nicht
+}
+async function photonLayer(k,bb){
+  const tags=phTags(L[k]); if (!tags.length) return null;
+  const c=map.getCenter(), rad=Math.min(30,Math.max(2,Math.round(km([c.lng,c.lat],[bb[2],bb[3]]))));
+  const res=await Promise.all(tags.map(async tg=>{
+    const ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),9000);
+    try{ const r=await fetch(`https://photon.komoot.io/reverse?lat=${c.lat.toFixed(5)}&lon=${c.lng.toFixed(5)}&osm_tag=${encodeURIComponent(tg)}&radius=${rad}&limit=40&lang=de`,{signal:ctrl.signal});
+      if (!r.ok) return null; return (await r.json()).features||[]; }catch(e){ return null; } finally{ clearTimeout(to); } }));
+  if (res.every(r=>r===null)) return null;
+  const seen=new Set(), items=[];
+  res.flat().forEach(f=>{ if (!f) return; const p=f.properties||{}, ll=f.geometry&&f.geometry.coordinates; if (!ll) return;
+    const id={N:'node',W:'way',R:'relation'}[p.osm_type]+'/'+p.osm_id; if (seen.has(id)) return; seen.add(id);
+    const t={}; if (p.osm_key) t[p.osm_key]=p.osm_value; if (p.name) t.name=p.name;
+    if (p.street) t['addr:street']=p.street; if (p.housenumber) t['addr:housenumber']=p.housenumber; if (p.postcode) t['addr:postcode']=p.postcode; if (p.city) t['addr:city']=p.city;
+    const it={u:++UID,k,lat:ll[1],lon:ll[0],t,id,lite:true}; BYU.set(it.u,it); items.push(it); });
+  return items;
 }
 
 // ---------- Ebenen laden ----------
@@ -310,7 +359,7 @@ function needs(k){
   const D=DATA[k]; if (!D) return true;
   const b=map.getBounds(), z=map.getZoom();
   const inside=b.getWest()>=D.bb[0]&&b.getSouth()>=D.bb[1]&&b.getEast()<=D.bb[2]&&b.getNorth()<=D.bb[3];
-  return !inside || (D.full && z>=D.z+1);
+  return !inside || D.lite || (D.full && z>=D.z+1);
 }
 async function loadLayer(k){
   const d=L[k], z=map.getZoom();
@@ -334,10 +383,15 @@ async function loadLayer(k){
     DATA[k]={items,bb,z,full:els.length>=LIM};
     status[k]=items.length;
     retry[k]=0;
-  }catch(e){ status[k]='err'; status._err=e.message;
-    // von selbst noch zweimal versuchen (nach 6 und 12 Sekunden)
+  }catch(e){ status._err=e.message;
+    // Ersatz: Kurzinfos über Photon, damit die Karte nicht leer bleibt
+    let lite=null; try{ lite=await photonLayer(k,bb); }catch(_){}
+    if (!active.has(k)) return;
+    if (lite){ (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u)); DATA[k]={items:lite,bb,z,full:false,lite:true}; status[k]=lite.length; }
+    else status[k]='err';
+    // Overpass von selbst noch zweimal versuchen (nach 8 und 16 Sekunden)
     const n=(retry[k]||0)+1; retry[k]=n;
-    if (n<=2) setTimeout(()=>{ if (active.has(k) && status[k]==='err') want(k); },6000*n);
+    if (n<=2) setTimeout(()=>{ if (active.has(k) && (status[k]==='err' || DATA[k]?.lite)) want(k); },8000*n);
   }
   draw(); ui();
 }
@@ -407,11 +461,12 @@ function renderChips(){
 }
 function renderHint(){
   const h=$('#hint'), ks=[...active];
-  const loading=ks.filter(k=>status[k]==='load'), zoom=ks.filter(k=>status[k]==='zoom'), err=ks.filter(k=>status[k]==='err');
+  const loading=ks.filter(k=>status[k]==='load'), zoom=ks.filter(k=>status[k]==='zoom'), err=ks.filter(k=>status[k]==='err'), lite=ks.filter(k=>DATA[k]?.lite&&status[k]!=='load');
   let html='';
   if (loading.length) html=`<span class="ms spin">progress_activity</span>Lade ${esc(loading.map(k=>short(L[k])).join(', '))} …`;
   else if (zoom.length) html=`<span class="ms">zoom_in</span>Näher heranzoomen für ${esc(zoom.map(k=>short(L[k])).join(', '))}`;
   else if (err.length) html=`<span class="ms">cloud_off</span><span>Ortsdaten nicht erreichbar (${esc(status._err||'unbekannt')}). Neuer Versuch läuft. Mehr → „Verbindung prüfen“ zeigt Details.</span>`;
+  else if (lite.length) html=`<span class="ms">info</span><span>Ortsdaten-Server überlastet – ${esc(lite.map(k=>short(L[k])).join(', '))} vorerst nur mit Kurzinfos. Neuer Versuch läuft.</span>`;
   else if (tapWx) html=`<span class="ms">touch_app</span>Tippe auf die Karte für das Wetter dort`;
   setHTML(h,html); h.hidden=!html;
 }
@@ -472,6 +527,7 @@ function showPoi(u){
   if (adr) lines.push(['location_on',adr]);
   if (t.operator && t.operator!==name) lines.push(['business',t.operator]);
   if (t.description) lines.push(['info',t.description.length>220?t.description.slice(0,220)+' …':t.description]);
+  if (it.lite) lines.push(['info','Kurzinfo vom Ersatzdienst – Preise und Ausstattung kommen, sobald die Ortsdaten-Server wieder antworten']);
   if (me) lines.push(['near_me',`${km(me,[it.lon,it.lat]).toFixed(1).replace('.',',')} km Luftlinie von dir`]);
   const phone=t.phone||t['contact:phone'], webRaw=t.website||t['contact:website']||t.url;
   const web=webRaw ? (/^https?:\/\//i.test(webRaw)?webRaw:'https://'+webRaw) : '';
@@ -518,16 +574,22 @@ async function diag(){
   openCard(`<div class="chd"><span class="ic" style="background:#1F7FDB"><span class="ms">network_check</span></span><h2>Verbindung prüfen<small>wird getestet …</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div><div class="body"><div class="lines" id="dg"></div></div>`);
   const tests=[
     ['Grundkarte (OpenFreeMap)','https://tiles.openfreemap.org/styles/liberty'],
-    ...OVP.map(u=>['Ortsdaten '+host(u),u+'?data='+encodeURIComponent('[out:json][timeout:10];node(1);out ids;')]),
+    ...OVP.map(u=>['Ortsdaten '+host(u),u,'[out:json][timeout:10];node(1);out ids;']),
     ['Wetter (Open-Meteo)','https://api.open-meteo.com/v1/forecast?latitude=50&longitude=8&current=temperature_2m'],
     ['Suche (Photon)','https://photon.komoot.io/api/?q=Berlin&limit=1'],
     ['Regenradar (RainViewer)','https://api.rainviewer.com/public/weather-maps.json'],
     ['Rad- und Wanderwege','https://tile.waymarkedtrails.org/hiking/10/535/345.png']];
   $('#dg').innerHTML=tests.map((t,i)=>`<div id="dg${i}"><span class="ms">hourglass_empty</span><span>${esc(t[0])}: …</span></div>`).join('');
-  await Promise.all(tests.map(async([name,url],i)=>{
+  await Promise.all(tests.map(async([name,url,ql],i)=>{
     const t0=performance.now(), ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),20000); let ok=false, txt;
-    try{ const r=await fetch(url,{signal:ctrl.signal,cache:'no-store'}); ok=r.ok; txt=(ok?'in Ordnung':'Fehler '+r.status)+` (${Math.round(performance.now()-t0)} ms)`; }
-    catch(e){ txt=e.name==='AbortError'?'Zeitüberschreitung':navigator.onLine===false?'offline':'nicht erreichbar'; }
+    const ms=()=>` (${Math.round(performance.now()-t0)} ms)`;
+    try{
+      if (ql){ const r=await postOverpass(url,ql,20000);
+        if (!r.status) txt='nicht erreichbar'+(r.text?' ('+snip(r.text).slice(0,50)+')':'');
+        else if (!r.ok) txt='Fehler '+r.status+(snip(r.text)?' – '+snip(r.text).slice(0,60):'');
+        else { try{ JSON.parse(r.text); ok=true; txt='in Ordnung'+ms(); }catch(e){ txt='ungültige Antwort „'+snip(r.text)+'“'; } } }
+      else { const r=await fetch(url,{signal:ctrl.signal,cache:'no-store'}); ok=r.ok; txt=(ok?'in Ordnung':'Fehler '+r.status)+ms(); }
+    }catch(e){ txt=e.name==='AbortError'?'Zeitüberschreitung':navigator.onLine===false?'offline':'nicht erreichbar'; }
     clearTimeout(to);
     const el=$('#dg'+i); if (el) el.innerHTML=`<span class="ms" style="color:${ok?'#1F7FDB':'#D32F2F'}">${ok?'check_circle':'error'}</span><span>${esc(name)}: ${esc(txt)}</span>`;
   }));
