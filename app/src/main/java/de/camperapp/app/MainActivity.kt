@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val proxyHosts = setOf("tilecache.rainviewer.com", "tile.waymarkedtrails.org")
     // Ortsdaten-Server (Overpass): Anfragen stellt Android selbst, per POST mit Kennung und Referer
     private val overpassHosts = setOf("overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems")
+    private val aiHosts = setOf("api.anthropic.com", "generativelanguage.googleapis.com")
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -392,6 +393,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     c.setRequestProperty("Referer", "https://github.com/Burkhard144/camper-app")
                     c.setRequestProperty("Accept", "application/json")
                     c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    code = c.responseCode
+                    val bytes = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+                    text = String(bytes, Charsets.UTF_8)
+                    c.disconnect()
+                } catch (e: Exception) {
+                    code = 0
+                    text = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+                }
+                val js = "window.camperNative && window.camperNative(" + JSONObject.quote(id) + "," + code + "," + JSONObject.quote(text) + ")"
+                runOnUiThread { web.evaluateJavascript(js, null) }
+            }.start()
+        }
+
+        /** KI-Anfrage (Claude oder Gemini) mit dem eigenen Schlüssel des Nutzers; nur an die beiden KI-Adressen */
+        @JavascriptInterface
+        fun ai(id: String, url: String, headers: String, body: String) {
+            Thread {
+                var code = 0
+                var text = ""
+                try {
+                    val u = java.net.URL(url)
+                    if (u.protocol != "https" || u.host !in aiHosts) throw IllegalArgumentException("Adresse nicht erlaubt")
+                    val c = u.openConnection() as java.net.HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.doOutput = true
+                    c.connectTimeout = 15000; c.readTimeout = 120000
+                    val h = JSONObject(headers)
+                    h.keys().forEach { k -> c.setRequestProperty(k, h.getString(k)) }
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.setRequestProperty("Accept", "application/json")
                     c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                     code = c.responseCode
                     val bytes = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)

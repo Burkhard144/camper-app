@@ -26,6 +26,8 @@ function shrink(file) {
 async function fillThumbs(root) {
   for (const el of root.querySelectorAll('[data-photo]')) { try { const d = await photoGet(el.dataset.photo); if (d) el.style.backgroundImage = `url("${d}")`; } catch (e) {} }
 }
+// auch für das Reisetagebuch
+A.photos = { put: photoPut, get: photoGet, del: photoDel, shrink, fillThumbs, show: k => view(k) };
 
 // ---------- Karte ----------
 document.head.insertAdjacentHTML('beforeend', `<style>

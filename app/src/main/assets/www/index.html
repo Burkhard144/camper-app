@@ -262,11 +262,10 @@ const GROUPS=[
  {m:'notfall',t:'Vorsorge',items:[
   ['nums','Notrufnummern aller Länder','call','#D32F2F',T],['breakdown','Pannen­dienste','car_crash','#E65100',T],
   ['profile','Notfall­profil','medical_information','#C62828',T],['qr','QR-Notfallkarte','qr_code_2','#37474F',T]]},
+ {m:'mehr',t:'Assistent',items:[
+  ['ai','KI-Assistent','smart_toy','#155DA6',T]]},
  {m:'mehr',t:'Hilfe',items:[
-  ['diag','Verbindung prüfen','network_check','#1F7FDB',T,()=>diag()]]},
- {m:'mehr',t:'Kommt später',items:[
-  ['community','Community & Forum','groups','#1F7FDB',T],['market','Börse','storefront','#6D4C41',T],
-  ['chat','Chats','forum','#5E35B1',T],['ai','KI-Assistent','smart_toy','#155DA6',T]]}
+  ['diag','Verbindung prüfen','network_check','#1F7FDB',T,()=>diag()]]}
 ];
 const L={}, ORDER=[];
 GROUPS.forEach(g=>g.items.forEach(([k,label,icon,color,type,x,minZ,f])=>{
@@ -342,6 +341,15 @@ function nativePost(url,body,ms){
     const to=setTimeout(()=>{ pend.delete(id); const e=new Error('Zeitüberschreitung'); e.name='AbortError'; rej(e); },ms);
     pend.set(id,r=>{ clearTimeout(to); res(r); });
     try{ CamperBridge.post(id,url,body); }catch(e){ clearTimeout(to); pend.delete(id); rej(e); } });
+}
+// KI-Anfrage über die App (kein CORS-Problem); im Browser ohne App per fetch
+function aiPost(url,headers,body,ms){
+  const B=window.CamperBridge;
+  if (!B || !B.ai) return fetch(url,{method:'POST',headers:Object.assign({'content-type':'application/json'},headers),body}).then(async r=>({code:r.status,text:await r.text()}));
+  return new Promise((res,rej)=>{ const id='a'+(++nid);
+    const to=setTimeout(()=>{ pend.delete(id); const e=new Error('Zeitüberschreitung'); e.name='AbortError'; rej(e); },ms||120000);
+    pend.set(id,r=>{ clearTimeout(to); res(r); });
+    try{ B.ai(id,url,JSON.stringify(headers),body); }catch(e){ clearTimeout(to); pend.delete(id); rej(e); } });
 }
 async function postOverpass(url,ql,ms){
   const body='data='+encodeURIComponent(ql);
@@ -771,7 +779,10 @@ function setMe(ll,heading){
 // Schnittstelle für die Bausteine (fahrzeug.js, listen.js, notfall.js, navi.js)
 window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, onBack:[],
   get me(){ return me; }, get meMarker(){ return meMk; }, setMe, locate,
-  openCard, closeCard, setSel, showPlace, weather, setPlace:pl=>{ cardPlace=pl; }, closeSheet:()=>{ if (openMenu) closeSheet(); },
+  openCard, closeCard, setSel, showPlace, weather, revGeo, aiPost, setPlace:pl=>{ cardPlace=pl; }, closeSheet:()=>{ if (openMenu) closeSheet(); },
+  // Orte der eingeschalteten Ebenen in der Nähe der Kartenmitte (für den KI-Assistenten)
+  nearby(n=40){ const c=map.getCenter(), out=[]; ORDER.forEach(k=>{ if (!active.has(k)||!DATA[k]) return; DATA[k].items.forEach(it=>out.push({name:it.t.name||'', kind:short(L[k]), km:km([c.lng,c.lat],[it.lon,it.lat]), lat:it.lat, lon:it.lon, price:priceEUR(it.t)})); });
+    return out.filter(o=>o.name).sort((a,b)=>a.km-b.km).slice(0,n); },
   page:{ open:pageOpen, close:pageClose, get isOpen(){ return !$('#page').hidden; } },
   pickOnMap(text,fn){ pick={text,fn}; closeCard(); if (openMenu) closeSheet(); renderHint(); toast(text); },
   ui, renderHint };
@@ -787,5 +798,11 @@ ui();
 <script src="level.js"></script>
 <script src="rechner.js"></script>
 <script src="sprache.js"></script>
+<script src="bussgeld.js"></script>
+<script src="maut.js"></script>
+<script src="saison.js"></script>
+<script src="handbuch.js"></script>
+<script src="tagebuch.js"></script>
+<script src="ki.js"></script>
 </body>
 </html>

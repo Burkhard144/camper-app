@@ -9,6 +9,9 @@ Ebene auf der Karte ein oder aus, beliebig kombinierbar.
 - Daten: OpenStreetMap (Overpass), Karte OpenFreeMap, Wetter Open-Meteo,
   Regenradar RainViewer, Rad-/Wanderwege Waymarked Trails, Suche Photon
 - Jeder Push auf `main` baut über GitHub Actions eine neue APK (Releases)
+- Werkzeuge (je ein Modul in `www/`): Fahrzeuge, Listen, Notfall, Meine Plätze, Nivellieren,
+  Solar, Sprachhilfe, Bußgeld, Maut & Vignetten, Saison-Kalender (OpenHolidays), Reparatur-Handbuch,
+  Reisetagebuch, KI-Assistent (eigener Schlüssel für Claude oder Gemini, Anfragen über die App)
 
 Der Navi-Teil (`www/navi/`) ist eine Kopie der Reise-Navi. Neu übernehmen:
 `python3 tools/navi_uebernehmen.py <Pfad zum reise-navi-Projekt>` – das Skript kopiert die Seite
