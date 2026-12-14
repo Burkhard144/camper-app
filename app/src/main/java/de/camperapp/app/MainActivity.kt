@@ -1,6 +1,17 @@
 package de.camperapp.app
 
 import android.Manifest
+import android.app.ActivityOptions
+import android.content.ComponentName
+import android.graphics.Rect
+import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.webkit.ValueCallback
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -16,7 +27,6 @@ import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.view.WindowManager
-import android.os.SystemClock
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -35,8 +45,9 @@ import java.util.Locale
 
 /**
  * Camper App – die Oberfläche ist eine Web-Seite (assets/www) in einer eingebauten Web-Ansicht.
- * Android übernimmt: Standort-Freigabe, Links zu anderen Apps (Navi, Telefon, Browser)
- * und das Nachladen von Kartenbildern, die ohne Freigabe (CORS) ausgeliefert werden.
+ * Der Navi-Teil (assets/www/navi) ist eine Kopie der Reise-Navi und nutzt window.AndroidBridge
+ * (Sprachansagen, Sprachbefehle, Dateien, andere Apps öffnen); die Camper-Karte nutzt window.CamperBridge.
+ * Android übernimmt außerdem Standort-Freigabe, Links zu anderen Apps und Kartenbilder ohne CORS-Freigabe.
  */
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
@@ -46,6 +57,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var lastBack = 0L
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    @Volatile private var pendingTarget: String? = null
+    private var recog: SpeechRecognizer? = null
+    private val micLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) startListening() else jsVoice(null, "Mikrofon nicht erlaubt")
+    }
+    private val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val cb = fileCallback
+        fileCallback = null
+        cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+    }
 
     private val locLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         val ok = res.values.any { it }
@@ -78,10 +100,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setSupportMultipleWindows(false)
             textZoom = 100
             // eigene Kennung, damit die freien Kartendienste die App erkennen (Nutzungsbedingungen)
+            mediaPlaybackRequiresUserGesture = false
             userAgentString = "$userAgentString CamperApp/${appVersion()}"
         }
 
         web.addJavascriptInterface(Bridge(), "CamperBridge")
+        web.addJavascriptInterface(NaviBridge(), "AndroidBridge")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
@@ -91,8 +115,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 if (req.url.host == "appassets.androidplatform.net") return false
-                openExternal(req.url)
+                openExternal(req.url.toString())
                 return true
+            }
+
+            // Im Navi-Teil bleibt der Bildschirm an (wie in der Reise-Navi), auf der Camper-Karte nicht
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url.contains("/www/navi/")) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
 
@@ -105,6 +135,24 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     geoOrigin = origin
                     geoCallback = callback
                     locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }
+            }
+
+            // Dateien wählen (GPX-Routen, eigene Plätze, Sicherung)
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+                return try {
+                    fileLauncher.launch(Intent.createChooser(i, "Datei wählen"))
+                    true
+                } catch (e: Exception) {
+                    fileCallback = null
+                    false
                 }
             }
         }
@@ -133,6 +181,92 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html?v=$ver")
     }
 
+    // ---------- Sprachbefehle (Android-Spracherkennung, Deutsch) ----------
+    private fun jsVoice(text: String?, err: String?): Unit = runOnUiThread {
+        val t = if (text == null) "null" else JSONObject.quote(text)
+        val e = if (err == null) "null" else JSONObject.quote(err)
+        web.evaluateJavascript("window.naviVoice && window.naviVoice($t, $e)", null)
+    }
+    private fun jsVoiceState(st: String): Unit = runOnUiThread { web.evaluateJavascript("window.naviVoiceState && window.naviVoiceState('$st')", null) }
+    private fun recIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "de-DE")
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+
+    /** Google-Spracherkennung (Dienst der Google-App), falls vorhanden */
+    private fun googleRecognizer(): ComponentName? {
+        val cn = ComponentName("com.google.android.googlequicksearchbox", "com.google.android.voicesearch.serviceapi.GoogleRecognitionService")
+        return try {
+            val svc = Intent(android.speech.RecognitionService.SERVICE_INTERFACE).setComponent(cn)
+            if (packageManager.queryIntentServices(svc, 0).isNotEmpty()) cn else null
+        } catch (_: Exception) { null }
+    }
+
+    // Nacheinander probieren, alles im Hintergrund ohne fremdes Fenster:
+    // 1. Google-Dienst  2. Erkennung auf dem Gerät (Android 12+)  3. Standard-Dienst des Handys
+    private var recTry = 0
+    private val recErr = mutableListOf<String>()
+    private fun recCandidates(): List<Pair<String, () -> SpeechRecognizer?>> {
+        val l = mutableListOf<Pair<String, () -> SpeechRecognizer?>>()
+        googleRecognizer()?.let { cn -> l.add("Google" to { SpeechRecognizer.createSpeechRecognizer(this, cn) }) }
+        if (Build.VERSION.SDK_INT >= 31) {
+            try { if (SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) l.add("Gerät" to { SpeechRecognizer.createOnDeviceSpeechRecognizer(this) }) } catch (_: Exception) {}
+        }
+        if (SpeechRecognizer.isRecognitionAvailable(this)) l.add("Standard" to { SpeechRecognizer.createSpeechRecognizer(this) })
+        return l
+    }
+
+    fun startListening(): Unit = runOnUiThread {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO); return@runOnUiThread
+        }
+        try { tts?.stop() } catch (_: Exception) {}
+        recTry = 0; recErr.clear()
+        tryNextRecognizer()
+    }
+
+    private fun tryNextRecognizer(): Unit = runOnUiThread {
+        try { recog?.destroy() } catch (_: Exception) {}
+        recog = null
+        val cands = recCandidates()
+        if (recTry >= cands.size) {
+            jsVoice(null, if (cands.isEmpty()) "Keine Spracherkennung auf diesem Handy gefunden" else "Spracherkennung klappt gerade nicht (" + recErr.joinToString(", ") + ")")
+            return@runOnUiThread
+        }
+        val (label, make) = cands[recTry++]
+        val r = try { make() } catch (_: Exception) { null }
+        if (r == null) { recErr.add("$label: nicht startbar"); tryNextRecognizer(); return@runOnUiThread }
+        recog = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(p: Bundle?) { jsVoiceState("listen") }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() { jsVoiceState("think") }
+            override fun onError(code: Int) {
+                when (code) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> jsVoice(null, "Nichts verstanden")
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> jsVoice(null, "Kein Netz für die Spracherkennung")
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> jsVoice(null, "Mikrofon nicht erlaubt")
+                    else -> {   // z. B. 5 (Client), 8 (beschäftigt), 11–13 (Dienst/Sprache): nächsten Dienst probieren
+                        recErr.add("$label: Fehler $code")
+                        web.postDelayed({ tryNextRecognizer() }, 250)
+                    }
+                }
+            }
+            override fun onResults(b: Bundle?) {
+                val l = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                jsVoice(l?.joinToString("\n") ?: "", null)
+            }
+            override fun onPartialResults(b: Bundle?) {}
+            override fun onEvent(t: Int, b: Bundle?) {}
+        })
+        // kurz warten, damit der Dienst sauber verbunden ist (sonst oft Fehler 5)
+        web.postDelayed({ try { r.startListening(recIntent()) } catch (e: Exception) { recErr.add("$label: Startfehler"); tryNextRecognizer() } }, 120)
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.setLanguage(Locale.GERMANY)
@@ -144,12 +278,32 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        try { recog?.destroy() } catch (_: Exception) {}
         tts?.stop(); tts?.shutdown()
         web.destroy()
         super.onDestroy()
     }
 
-    private fun appVersion(): String = try {
+    /** Startet eine fremde App; auf Wunsch als schwebendes Fenster (rechte Bildhälfte), falls das System es erlaubt */
+    private fun start(i: Intent, floating: Boolean) = runOnUiThread {
+        if (floating) {
+            try {
+                val m = resources.displayMetrics
+                val w = m.widthPixels; val h = m.heightPixels
+                val r = if (w > h) Rect(w / 2, h / 12, w - w / 40, h - h / 12)
+                        else Rect(w / 14, h / 3, w - w / 14, h - h / 16)
+                val o = ActivityOptions.makeBasic().setLaunchBounds(r)
+                try {   // freies Fenster anfordern (nicht öffentliche Android-Funktion, bei Xiaomi oft vorhanden)
+                    ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(o, 5)
+                } catch (_: Throwable) {}
+                startActivity(i, o.toBundle())
+                return@runOnUiThread
+            } catch (_: Throwable) {}
+        }
+        try { startActivity(i) } catch (_: Exception) { toast("App lässt sich nicht öffnen") }
+    }
+
+    fun appVersion(): String = try {
         packageManager.getPackageInfo(packageName, 0).versionName ?: ""
     } catch (_: Exception) { "" }
 
@@ -239,16 +393,159 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
 
-    /** Telefon, Navi (geo:), Webseiten usw. in der passenden App öffnen */
-    private fun openExternal(u: Uri) {
-        val i = if (u.scheme == "tel") Intent(Intent.ACTION_DIAL, u) else Intent(Intent.ACTION_VIEW, u)
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /** Telefon, andere Navi (geo:), Webseiten, intent:-Links usw. in der passenden App öffnen */
+    fun openExternal(url: String) = runOnUiThread {
+        var intent: Intent? = null
         try {
+            val i = if (url.startsWith("intent:")) Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+                    else if (url.startsWith("tel:")) Intent(Intent.ACTION_DIAL, Uri.parse(url))
+                    else Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            intent = i
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(i)
         } catch (e: ActivityNotFoundException) {
-            toast(if (u.scheme == "geo") "Keine Navi-App gefunden" else "Keine passende App gefunden")
+            // App nicht installiert: Ersatz-Internetseite öffnen
+            val fb = intent?.getStringExtra("browser_fallback_url")
+            if (fb != null) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fb)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Exception) {
+                    toast("Keine passende App gefunden")
+                }
+            } else toast("Keine passende App gefunden")
         } catch (e: Exception) {
             toast("Öffnen nicht möglich")
+        }
+    }
+
+    /** Wird aus der Web-App als window.AndroidBridge aufgerufen */
+    inner class NaviBridge {
+
+        @JavascriptInterface
+        fun speak(text: String?, lang: String?, rate: Float): Boolean {
+            val t = tts ?: return false
+            if (!ttsReady || text == null) return false
+            t.setLanguage(if (lang != null && lang.startsWith("en")) Locale.UK else Locale.GERMANY)
+            t.setSpeechRate(if (rate > 0f) rate else 1.0f)
+            t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "navi")
+            return true
+        }
+
+        /** Ansage mit eigener Lautstärke (0.1–1.0), unabhängig vom Radio */
+        @JavascriptInterface
+        fun speakV(text: String?, lang: String?, rate: Float, vol: Float): Boolean {
+            val t = tts ?: return false
+            if (!ttsReady || text == null) return false
+            t.setLanguage(if (lang != null && lang.startsWith("en")) Locale.UK else Locale.GERMANY)
+            t.setSpeechRate(if (rate > 0f) rate else 1.0f)
+            val p = Bundle()
+            p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol.coerceIn(0.05f, 1.0f))
+            t.speak(text, TextToSpeech.QUEUE_FLUSH, p, "navi")
+            return true
+        }
+
+        @JavascriptInterface
+        fun stop() { tts?.stop() }
+
+        @JavascriptInterface
+        fun isSpeaking(): Boolean = tts?.isSpeaking ?: false
+
+        @JavascriptInterface
+        fun openUrl(url: String) { openExternal(url) }
+
+        @JavascriptInterface
+        fun version(): String = appVersion()
+
+        @JavascriptInterface
+        fun listen() { startListening() }
+
+        @JavascriptInterface
+        fun stopListen() { runOnUiThread { try { recog?.cancel() } catch (_: Exception) {} } }
+
+        /** Ziel vom Startbildschirm-Kurzbefehl abholen (einmalig), sonst leer */
+        @JavascriptInterface
+        fun takeTarget(): String { val t = pendingTarget ?: ""; pendingTarget = null; return t }
+
+        /** Text in die Zwischenablage legen (z. B. Ortsname für park4night / Search for Sites) */
+        @JavascriptInterface
+        fun copyText(text: String) {
+            runOnUiThread {
+                try {
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Ort", text))
+                } catch (_: Exception) {}
+            }
+        }
+
+        /**
+         * Ort bzw. Link direkt in einer bestimmten App öffnen (park4night, Search for Sites …),
+         * damit man dort angemeldet bleibt. Reihenfolge: Links in der App anzeigen → App starten → Internetseite.
+         * Antwort: "view", "launch", "web" oder "none".
+         */
+        @JavascriptInterface
+        fun openApp(pkg: String, uris: String, fallback: String): String = openApp2(pkg, uris, fallback, false)
+
+        /** wie openApp; mit floating=true wird versucht, die App als schwebendes Fenster zu starten */
+        @JavascriptInterface
+        fun openApp2(pkg: String, uris: String, fallback: String, floating: Boolean): String {
+            val list = uris.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+            for (u in list) {
+                try {
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (i.resolveActivity(packageManager) != null) { start(i, floating); return "view" }
+                } catch (_: Exception) {}
+            }
+            try {
+                val l = packageManager.getLaunchIntentForPackage(pkg)
+                if (l != null) { l.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); start(l, floating); return "launch" }
+            } catch (_: Exception) {}
+            if (fallback.isNotEmpty()) { openExternal(fallback); return "web" }
+            return "none"
+        }
+
+        @JavascriptInterface
+        fun saveFile(name: String, mime: String, content: String): Boolean {
+            return try {
+                val data = content.toByteArray(Charsets.UTF_8)
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val v = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.MIME_TYPE, mime)
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return false
+                    contentResolver.openOutputStream(uri)?.use { it.write(data) } ?: return false
+                    v.clear()
+                    v.put(MediaStore.Downloads.IS_PENDING, 0)
+                    contentResolver.update(uri, v, null, null)
+                } else {
+                    val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    if (!dir.exists()) dir.mkdirs()
+                    FileOutputStream(File(dir, name)).use { it.write(data) }
+                }
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun shareFile(name: String, mime: String, content: String) {
+            try {
+                val dir = File(cacheDir, "share").apply { mkdirs() }
+                val f = File(dir, name)
+                FileOutputStream(f).use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = mime
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(send, "Route teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runOnUiThread { startActivity(chooser) }
+            } catch (e: Exception) {
+                toast("Teilen nicht möglich")
+            }
         }
     }
 

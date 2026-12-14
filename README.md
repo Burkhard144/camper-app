@@ -10,4 +10,6 @@ Ebene auf der Karte ein oder aus, beliebig kombinierbar.
   Regenradar RainViewer, Rad-/Wanderwege Waymarked Trails, Suche Photon
 - Jeder Push auf `main` baut über GitHub Actions eine neue APK (Releases)
 
-Die App ist unabhängig von der Reise-Navi.
+Der Navi-Teil (`www/navi/`) ist eine Kopie der Reise-Navi. Neu übernehmen:
+`python3 tools/navi_uebernehmen.py <Pfad zum reise-navi-Projekt>` – das Skript kopiert die Seite
+und passt sie an (Bibliotheken, Farben, Anbindung an die Camper-Karte). Die Reise-Navi selbst bleibt unverändert.
