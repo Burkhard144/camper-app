@@ -1,9 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
 // Jeder Bau auf GitHub zählt die Versionsnummer hoch, damit sich neue Versionen als Update installieren
+// Passwort des Signierschlüssels (app/keystore/keystore.properties)
+val ks = Properties().also { p -> file("keystore/keystore.properties").inputStream().use { p.load(it) } }
+
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
@@ -20,7 +25,6 @@ android {
 
     // Signierschlüssel liegt im (privaten) Repository unter app/keystore/ – immer derselbe Schlüssel,
     // damit sich neue Versionen als Update installieren lassen
-    val ks = java.util.Properties().apply { file("keystore/keystore.properties").inputStream().use { load(it) } }
     signingConfigs {
         create("release") {
             storeFile = file("keystore/camperapp.jks")
