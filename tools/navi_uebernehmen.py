@@ -74,6 +74,19 @@ GLUE = r"""
     const wait = () => { if (pos || Date.now() - t0 > 8000) go(); else setTimeout(wait, 300); };
     if (map.loaded()) wait(); else map.once('load', wait);
   }
+  // Länder-, Orts- und Gewässernamen auf Deutsch – wie auf der Camper-Karte (dort unter „Kartenansicht“ abschaltbar)
+  const DE_NAME = ['coalesce', ['get', 'name:de'], ['get', 'name_de'], ['get', 'name:latin'], ['get', 'name']];
+  const deNames = () => {
+    let de = true; try { de = JSON.parse(localStorage.getItem('camper.mapStyle') || '{}').de !== false; } catch (e) {}
+    if (!de) return;
+    try { for (const l of map.getStyle().layers) {
+      if (l.type !== 'symbol' || !l['source-layer'] || !l.layout || !l.layout['text-field']) continue;
+      const tf = JSON.stringify(l.layout['text-field']);
+      if (/name/.test(tf) && !/ref|housenum/.test(tf)) map.setLayoutProperty(l.id, 'text-field', DE_NAME);
+    } } catch (e) {}
+  };
+  map.on('style.load', deNames);
+  try { if (map.isStyleLoaded()) deNames(); } catch (e) {}
   // Android-Zurück-Taste: erst Fenster schließen, dann zurück zur Camper-Karte
   window.camperBack = () => {
     const vis = s => { const el = $(s); return !!el && !el.hidden; };

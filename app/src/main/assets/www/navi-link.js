@@ -9,5 +9,5 @@ function openNavi(target) {
 }
 A.routeTo = pl => openNavi({ lat: pl.lat, lon: pl.lon, name: pl.name || '', sub: pl.sub || pl.kind || '' });
 A.tools.route = () => openNavi(null);
-A.$('#toNavi').addEventListener('click', () => openNavi(null));
+
 }

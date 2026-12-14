@@ -11,6 +11,7 @@ const fmt = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { weekday
 const sorted = () => E.slice().sort((a, b) => (b.date + (b.created || 0)).localeCompare(a.date + (a.created || 0)));
 
 // ---------- Reiseverlauf auf der Karte ----------
+let clickDone = false;
 function ensureLayer() {
   if (!map || !map.getLayer('poi')) return false;
   if (!map.getSource('diary')) {
@@ -23,7 +24,7 @@ function ensureLayer() {
     map.addSource('diaryLbl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'diaryNr', type: 'symbol', source: 'diaryLbl',
       layout: { 'text-field': ['get', 'nr'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } }, 'poi');
-    map.on('click', 'diaryPt', e => { const f = e.features && e.features[0]; if (f) setTimeout(() => view(f.properties.id), 0); });
+    if (!clickDone) { map.on('click', 'diaryPt', e => { const f = e.features && e.features[0]; if (f) setTimeout(() => view(f.properties.id), 0); }); clickDone = true; }
   }
   return true;
 }
@@ -36,6 +37,7 @@ function draw() {
   map.getSource('diary').setData({ type: 'FeatureCollection', features: feats });
   map.getSource('diaryLbl').setData({ type: 'FeatureCollection', features: feats.filter(f => f.geometry.type === 'Point') });
 }
+A.onStyle.push(() => draw());
 const wait = setInterval(() => { if (ensureLayer()) { clearInterval(wait); draw(); } }, 400);
 setTimeout(() => clearInterval(wait), 30000);
 function fit() {
