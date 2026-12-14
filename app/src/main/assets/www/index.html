@@ -135,6 +135,52 @@ button,input,a{font:inherit;color:inherit}
 #err{position:fixed;inset:auto 16px 50% 16px;z-index:9;padding:18px;border-radius:20px;text-align:center;font-weight:600}
 </style>
 <nav id="bar" class="glass" aria-label="Hauptmenü"></nav>
+
+<style>
+#page{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;background:rgba(232,243,253,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#page>header{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 10px) 12px 8px;max-width:700px;width:100%;margin:0 auto}
+#page>header h2{flex:1;margin:0;font-size:22px;line-height:1.15;font-weight:800;color:var(--deep)}
+#page>header .b3{width:46px;height:46px;display:grid;place-items:center;color:var(--acc);border-radius:15px;flex:none}
+#page .pb{flex:1;overflow-y:auto;padding:2px 14px calc(var(--sb) + 28px);max-width:700px;width:100%;margin:0 auto;overscroll-behavior:contain}
+.box{background:rgba(255,255,255,.78);border:1px solid #fff;border-radius:18px;padding:12px 14px;margin:10px 0;box-shadow:0 4px 14px rgba(21,93,166,.1)}
+.box>h3,.pb h3{margin:4px 0 8px;font-size:15px;font-weight:800;color:var(--deep)}
+.fld{display:grid;gap:4px;margin:8px 0}
+.fld label{font-size:13px;font-weight:700;color:var(--sub)}
+.fld input,.fld select,.fld textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid #b4d3f1;background:#fff;color:var(--ink);width:100%}
+.fld textarea{min-height:70px;resize:vertical}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(31,127,219,.18)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.seg{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}
+.seg .b3{padding:9px 13px;font-weight:700;color:var(--deep);font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.seg .b3.on{color:#fff}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 16px;font-weight:700;color:var(--deep);font-size:14.5px;min-height:46px}
+.btn.on{color:#fff}
+.btn .ms{font-size:20px}
+.btn.red{background:linear-gradient(180deg,#ff8a80,#e53935);color:#fff;box-shadow:0 4px 0 #9a1b1b,0 8px 14px rgba(160,20,20,.3),inset 0 2px 0 rgba(255,255,255,.5)}
+.ckrow{display:flex;align-items:center;gap:12px;min-height:50px;padding:4px 0;border-bottom:1px solid rgba(31,127,219,.1)}
+.ckrow:last-child{border:0}
+.ckrow .tx{flex:1;font-size:15.5px}
+.ckrow.done .tx{color:var(--sub);text-decoration:line-through}
+.ck{width:32px;height:32px;border-radius:10px;border:2px solid #8fbfee;display:grid;place-items:center;flex:none;background:#fff;cursor:pointer;color:transparent;padding:0}
+.ck .ms{font-size:22px}
+.ck.on{background:linear-gradient(180deg,var(--g1),var(--g3));border-color:var(--edge);color:#fff}
+.del{border:0;background:none;width:40px;height:40px;display:grid;place-items:center;color:#c0392b;cursor:pointer;flex:none}
+.muted{color:var(--sub);font-size:13px}
+.prog{height:8px;border-radius:4px;background:rgba(31,127,219,.15);overflow:hidden;margin:6px 0 2px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--g2),var(--g3))}
+.tag2{display:inline-block;font-size:12px;font-weight:800;padding:3px 9px;border-radius:10px;background:rgba(31,127,219,.12);color:var(--deep)}
+.tag2.red{background:#fde3e1;color:#b3261e}.tag2.ora{background:#fff0d9;color:#9a5300}
+.tel{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(31,127,219,.1);text-decoration:none;color:inherit}
+.tel:last-child{border:0}
+.tel b{font-size:18px;color:var(--deep);white-space:nowrap}
+.tel .ms{color:var(--acc)}
+.tel span:nth-child(2){flex:1}
+#printArea{display:none}
+@media print{body>*{display:none!important}#printArea{display:block!important}}
+</style>
+<section id="page" hidden aria-modal="true"><header><button class="b3" id="pgBack" aria-label="Zurück"><span class="ms">arrow_back</span></button><h2 id="pgTitle"></h2></header><div class="pb" id="pgBody"></div></section>
+<div id="printArea"></div>
 <div id="toast" role="status"></div>
 
 <script src="vendor/maplibre-gl.js"></script>
@@ -246,7 +292,8 @@ function priceEUR(t){
 const active=new Set(store.get('active',[]).filter(k=>L[k]&&L[k].type!==T));
 const DATA={}, status={}, BYU=new Map();
 const VER=new URLSearchParams(location.search).get('v')||'';
-let UID=0, openMenu=null, tapWx=false, me=null, meMk=null, searchMk=null;
+let UID=0, openMenu=null, tapWx=false, me=null, meMk=null, searchMk=null, pick=null, cardPlace=null;
+const tools={};
 
 if (!window.maplibregl){
   document.body.insertAdjacentHTML('beforeend','<div id="err" class="glass">Die Karte konnte nicht geladen werden. Bitte Internetverbindung prüfen und die Seite neu laden.</div>');
@@ -429,7 +476,7 @@ function rasterOff(k){ const id='r-'+k; try{ if (map.getLayer(id)) map.removeLay
 // ---------- Ein- und Ausschalten ----------
 function toggle(k){
   const d=L[k];
-  if (d.type===T){ if (d.a) d.a(); else toast(`„${short(d)}“ kommt in einer späteren Stufe`); return; }
+  if (d.type===T){ if (d.a) d.a(); else if (tools[k]) tools[k](); else toast(`„${short(d)}“ kommt in einer späteren Stufe`); return; }
   if (active.has(k)){ active.delete(k); delete status[k]; if (d.type===R) rasterOff(k); }
   else { active.add(k); if (d.type===R) rasterOn(k); else want(k); }
   store.set('active',[...active]); draw(); ui(); if (openMenu) renderSheet();
@@ -468,6 +515,7 @@ function renderHint(){
   else if (err.length) html=`<span class="ms">cloud_off</span><span>Ortsdaten nicht erreichbar (${esc(status._err||'unbekannt')}). Neuer Versuch läuft. Mehr → „Verbindung prüfen“ zeigt Details.</span>`;
   else if (lite.length) html=`<span class="ms">info</span><span>Ortsdaten-Server überlastet – ${esc(lite.map(k=>short(L[k])).join(', '))} vorerst nur mit Kurzinfos. Neuer Versuch läuft.</span>`;
   else if (tapWx) html=`<span class="ms">touch_app</span>Tippe auf die Karte für das Wetter dort`;
+  else if (pick) html=`<span class="ms">touch_app</span><span>${esc(pick.text)}</span>`;
   setHTML(h,html); h.hidden=!html;
 }
 function renderSheet(){
@@ -477,7 +525,7 @@ function renderSheet(){
   if (m.id==='notfall') body+=`<a class="sos" href="tel:112"><span class="ms">call</span><b>112</b><span>Notruf in ganz Europa</span></a><div class="nr">Polizei in Deutschland: <a href="tel:110">110</a></div>`;
   GROUPS.filter(g=>g.m===m.id).forEach(g=>{
     body+=`<h3>${g.t}</h3><div class="grid">`+g.items.map(([k])=>{
-      const d=L[k], on=active.has(k), soon=d.type===T&&!d.a;
+      const d=L[k], on=active.has(k), soon=d.type===T&&!d.a&&!tools[k];
       return `<button class="b3 tile${on?' on':''}${soon?' soon':''}" data-k="${k}" aria-pressed="${on}"><span class="ic" style="background:${d.color}"><span class="ms">${d.icon}</span></span>${d.label}${on?'<span class="ms ck">check_circle</span>':''}${soon?`<span class="tag">${m.id==='mehr'?'später':'folgt'}</span>`:''}</button>`;
     }).join('')+'</div>';
   });
@@ -502,7 +550,20 @@ $('#chips').addEventListener('click',e=>{
   if (e.target.closest('[data-all]')){ allOff(); return; }
   const c=e.target.closest('[data-open]'); if (c && openMenu!==c.dataset.open) openSheet(c.dataset.open);
 });
-$('#card').addEventListener('click',e=>{ if (e.target.closest('[data-close]')) closeCard(); });
+$('#card').addEventListener('click',e=>{
+  if (e.target.closest('[data-close]')){ closeCard(); return; }
+  const a=e.target.closest('[data-act]'); if (!a || !cardPlace) return;
+  const pl=cardPlace, act=a.dataset.act;
+  if (act==='route'){ if (App.routeTo) App.routeTo(pl); else toast('Navigation wird geladen …'); }
+  else if (act==='wish'){ if (App.wishAdd) App.wishAdd(pl); }
+  else if (act==='wx'){ weather(pl.lon,pl.lat,pl.name); }
+});
+// Karte für einen beliebigen Ort (Suche, angetippter Punkt, Wunschliste)
+function showPlace(pl){
+  openCard(`<div class="chd"><span class="ic" style="background:#D32F2F"><span class="ms">location_on</span></span><h2>${esc(pl.name||'Gewählter Ort')}<small>${esc(pl.sub||'')}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
+  <div class="body"><div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button></div></div>`);
+  cardPlace=pl; setSel([pl.lon,pl.lat]);
+}
 
 // ---------- Details zu einem Ort ----------
 const YES=v=>v&&v!=='no';
@@ -535,8 +596,9 @@ function showPoi(u){
   openCard(`<div class="chd"><span class="ic" style="background:${d.color}"><span class="ms">${d.icon}</span></span><h2>${esc(name)}<small>${esc(short(d))}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
   <div class="body">${facts.length?`<div class="facts">${facts.join('')}</div>`:''}
   ${lines.length?`<div class="lines">${lines.map(([i,v])=>`<div><span class="ms">${i}</span><span>${esc(v)}</span></div>`).join('')}</div>`:''}
-  <div class="acts"><a class="b3 on" href="${esc(geo)}"><span class="ms">navigation</span>Navigation</a>${web?`<a class="b3" href="${esc(web)}" target="_blank" rel="noopener"><span class="ms">language</span>Website</a>`:''}${phone?`<a class="b3" href="tel:${esc(phone.replace(/[^\d+]/g,''))}"><span class="ms">call</span>${esc(phone)}</a>`:''}</div>
-  <a class="osm" href="https://www.openstreetmap.org/${esc(it.id)}" target="_blank" rel="noopener">Daten von OpenStreetMap ansehen</a></div>`);
+  <div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button>${web?`<a class="b3" href="${esc(web)}" target="_blank" rel="noopener"><span class="ms">language</span>Website</a>`:''}${phone?`<a class="b3" href="tel:${esc(phone.replace(/[^\d+]/g,''))}"><span class="ms">call</span>${esc(phone)}</a>`:''}</div>
+  <a class="osm" href="${esc(geo)}">In anderer Navi-App öffnen</a> · <a class="osm" href="https://www.openstreetmap.org/${esc(it.id)}" target="_blank" rel="noopener">Daten von OpenStreetMap</a></div>`);
+  cardPlace={lat:it.lat,lon:it.lon,name,kind:short(d)};
   setSel([it.lon,it.lat]);
 }
 
@@ -621,21 +683,15 @@ async function search(v){
       if (ext) map.fitBounds([[ext[0],ext[3]],[ext[2],ext[1]]],{padding:60,maxZoom:14,duration:900}); else map.flyTo({center:[lo,la],zoom:13});
       if (!searchMk){ const el=document.createElement('div'); el.className='pin'; searchMk=new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,-4]}); }
       searchMk.setLngLat([lo,la]).addTo(map);
-      $('#results').hidden=true; $('#q').blur(); };
+      const pp=f.properties||{}, sub=[pp.street&&[pp.street,pp.housenumber].filter(Boolean).join(' '),pp.postcode,pp.city||pp.town||pp.village,pp.country].filter(Boolean).filter(x=>x!==pp.name).join(', ');
+      $('#results').hidden=true; $('#q').blur();
+      if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:la,lon:lo,name:pp.name||sub,sub}); }
+      else showPlace({lat:la,lon:lo,name:pp.name||sub,sub}); };
   }catch(e){ if (my===sreq){ $('#results').innerHTML='<button disabled><span class="ms">cloud_off</span><span>Suche gerade nicht erreichbar</span></button>'; $('#results').hidden=false; } }
 }
 
 // ---------- Standort ----------
-$('#loc').addEventListener('click',()=>{
-  if (!navigator.geolocation){ toast('Standort ist auf diesem Gerät nicht verfügbar'); return; }
-  toast('Standort wird gesucht …',1500);
-  navigator.geolocation.getCurrentPosition(p=>{
-    me=[p.coords.longitude,p.coords.latitude];
-    if (!meMk){ const el=document.createElement('div'); el.className='me'; meMk=new maplibregl.Marker({element:el}); }
-    meMk.setLngLat(me).addTo(map);
-    map.flyTo({center:me,zoom:Math.max(map.getZoom(),11)});
-  },()=>toast('Standort nicht freigegeben – bitte erlauben'),{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
-});
+$('#loc').addEventListener('click',()=>{ toast('Standort wird gesucht …',1500); locate(true).catch(()=>{}); });
 
 // ---------- Karte ----------
 if (map){
@@ -661,6 +717,8 @@ if (map){
     if (map.getLayer('poi') && map.queryRenderedFeatures(e.point,{layers:['poi']}).length) return;
     $('#results').hidden=true;
     if (tapWx){ tapWx=false; renderHint(); weather(e.lngLat.lng,e.lngLat.lat,''); return; }
+    if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:e.lngLat.lat,lon:e.lngLat.lng}); return; }
+    if (App.mapTap && App.mapTap(e)) return;
     closeCard(); if (openMenu) closeSheet();
   });
   let mt;
@@ -677,14 +735,53 @@ if (map){
 }
 // Android-Zurück-Taste: erst Fenster schließen, dann (in der App) zweimal drücken zum Beenden
 window.camperBack=()=>{
+  for (const f of App.onBack){ try{ if (f()) return true; }catch(e){} }
+  if (!$('#page').hidden){ pageClose(); return true; }
   if (!$('#results').hidden){ $('#results').hidden=true; return true; }
+  if (pick){ pick=null; renderHint(); return true; }
   if ($('#card').classList.contains('open')){ closeCard(); return true; }
   if (openMenu){ closeSheet(); return true; }
   if (tapWx){ tapWx=false; renderHint(); return true; }
   return false;
 };
+// ---------- Vollbild-Seite für Listen, Formulare usw. ----------
+let pgClose=null;
+function pageOpen(title,html,onClose){
+  closeCard(); if (openMenu) closeSheet();
+  $('#pgTitle').textContent=title; $('#pgBody').innerHTML=html; $('#pgBody').scrollTop=0;
+  $('#page').hidden=false; pgClose=onClose||null; return $('#pgBody');
+}
+function pageClose(){ if ($('#page').hidden) return; $('#page').hidden=true; const f=pgClose; pgClose=null; if (f) f(); }
+$('#pgBack').addEventListener('click',pageClose);
+
+// Standort einmal holen (für Wetter, Notfall, Route)
+function locate(fly){
+  return new Promise((res,rej)=>{
+    if (!navigator.geolocation){ toast('Standort ist auf diesem Gerät nicht verfügbar'); rej(new Error('kein GPS')); return; }
+    navigator.geolocation.getCurrentPosition(p=>{ setMe([p.coords.longitude,p.coords.latitude]); if (fly) map.flyTo({center:me,zoom:Math.max(map.getZoom(),11)}); res(me); },
+      e=>{ toast('Standort nicht freigegeben – bitte erlauben'); rej(e); },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+  });
+}
+function setMe(ll,heading){
+  me=ll; if (!map) return;
+  if (!meMk){ const el=document.createElement('div'); el.className='me'; meMk=new maplibregl.Marker({element:el,rotationAlignment:'map'}); }
+  meMk.setLngLat(me).addTo(map);
+}
+
+// Schnittstelle für die Bausteine (fahrzeug.js, listen.js, notfall.js, navi.js)
+window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, onBack:[],
+  get me(){ return me; }, get meMarker(){ return meMk; }, setMe, locate,
+  openCard, closeCard, setSel, showPlace, weather, closeSheet:()=>{ if (openMenu) closeSheet(); },
+  page:{ open:pageOpen, close:pageClose, get isOpen(){ return !$('#page').hidden; } },
+  pickOnMap(text,fn){ pick={text,fn}; closeCard(); if (openMenu) closeSheet(); renderHint(); toast(text); },
+  ui, renderHint };
 ui();
 }
 </script>
+<script src="vendor/qrcode.js"></script>
+<script src="fahrzeug.js"></script>
+<script src="listen.js"></script>
+<script src="notfall.js"></script>
+<script src="navi.js"></script>
 </body>
 </html>
