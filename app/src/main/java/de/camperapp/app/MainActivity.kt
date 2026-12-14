@@ -40,8 +40,10 @@ class MainActivity : AppCompatActivity() {
         if (!ok) toast("Ohne Standortfreigabe zeigt die Karte deinen Standort nicht")
     }
 
-    // Kartenbilder dieser Dienste kommen ohne CORS-Freigabe: die App lädt sie selbst und gibt sie weiter
-    private val proxyHosts = setOf("tilecache.rainviewer.com", "tile.waymarkedtrails.org")
+    // Diese Dienste lädt die App selbst und gibt die Antwort mit Freigabe (CORS) an die Seite weiter:
+    // Kartenbilder ohne Freigabe sowie die Ortsdaten (Overpass), deren Fehlerseiten keine Freigabe haben
+    private val proxyHosts = setOf("tilecache.rainviewer.com", "tile.waymarkedtrails.org",
+        "overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems")
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,7 +69,7 @@ class MainActivity : AppCompatActivity() {
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
-                if (req.method == "GET" && req.url.host in proxyHosts) return proxyImage(req.url.toString())
+                if (req.method == "GET" && req.url.host in proxyHosts) return proxy(req.url.toString())
                 return loader.shouldInterceptRequest(req.url)
             }
 
@@ -137,11 +139,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Lädt ein Kartenbild aus dem Netz und gibt es mit Freigabe für die Web-Seite zurück */
-    private fun proxyImage(url: String): WebResourceResponse? = try {
+    /** Lädt eine Adresse selbst aus dem Netz und gibt die Antwort mit Freigabe für die Web-Seite zurück */
+    private fun proxy(url: String): WebResourceResponse? = try {
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 15000
-        c.setRequestProperty("User-Agent", "CamperApp/" + appVersion())
+        c.connectTimeout = 12000; c.readTimeout = 40000
+        c.setRequestProperty("User-Agent", "CamperApp/" + appVersion() + " (Android; github.com/Burkhard144/camper-app)")
         val code = c.responseCode
         val body = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
         val type = c.contentType?.substringBefore(';') ?: "image/png"

@@ -5,10 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Jeder Bau auf GitHub zählt die Versionsnummer hoch, damit sich neue Versionen als Update installieren
 // Passwort des Signierschlüssels (app/keystore/keystore.properties)
 val ks = Properties().also { p -> file("keystore/keystore.properties").inputStream().use { p.load(it) } }
 
+// Jeder Bau auf GitHub zählt die Versionsnummer hoch, damit sich neue Versionen als Update installieren
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
