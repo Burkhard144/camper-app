@@ -703,19 +703,19 @@ body.navmode #radarInfo{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 1
 #camBox .cbar{height:5px;border-radius:3px;background:var(--rim);overflow:hidden}
 #camBox .cbar i{display:block;height:100%;background:#e0a100;border-radius:3px}
 #camLim .sg{width:40px;height:40px;border-radius:50%;background:#fff;border:5px solid #c8321e;color:#111;display:grid;place-items:center;font:800 15px/1 var(--font)}
-#navWarn.big{flex-direction:column;align-items:stretch;gap:6px;padding:10px 14px;border-radius:20px}
-#navWarn .ihead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-#navWarn .ihead .imeta{margin-left:auto;justify-content:flex-end}
-#navWarn.big .tri{width:60px;height:54px;padding-bottom:8px;font-size:22px;background-size:100% 100%}
-#navWarn .ittl{font-size:27px;font-weight:800;line-height:1.1}
-#navWarn .iwhen{font-size:21px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
-#navWarn .itext{font-weight:600;font-size:19px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#navWarn .imeta{display:flex;flex-wrap:wrap;gap:8px}
-#navWarn .imeta span{padding:4px 12px;border-radius:999px;background:var(--rim);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+#navWarn.big{flex-direction:column;align-items:stretch;gap:5px;padding:8px 12px;border-radius:16px;right:calc(max(10px,env(safe-area-inset-right,0px)) + 74px)}
+#navWarn .ihead{display:flex;align-items:center;gap:10px}
+
+#navWarn.big .tri{flex:none;width:38px;height:34px;padding-bottom:5px;font-size:15px;background-size:100% 100%}
+#navWarn .ittl{font-size:19px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#navWarn .iwhen{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:15px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+#navWarn .itext{font-weight:600;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+#navWarn .imeta{display:flex;flex-wrap:wrap;gap:5px}
+#navWarn .imeta span{padding:1px 8px;border-radius:999px;background:var(--rim);font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
 #navWarn.big.sev-stop{background:linear-gradient(165deg,rgba(214,58,36,.95),rgba(160,30,18,.93));color:#fff;border-color:rgba(255,255,255,.4)}
 #navWarn.big.sev-tight{background:linear-gradient(165deg,rgba(240,150,20,.96),rgba(200,105,0,.94));color:#fff;border-color:rgba(255,255,255,.4)}
 #navWarn.big.sev-stop .imeta span,#navWarn.big.sev-tight .imeta span{background:rgba(255,255,255,.22);color:#fff}
-#navWarn.big .bar{height:5px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}
+#navWarn.big .bar{height:4px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}
 #navWarn.big .bar i{display:block;height:100%;background:#fff;border-radius:4px}
 #navWarn.mid{font-size:18px;padding:12px 14px;gap:12px}
 #navWarn.mid .tri{width:54px;height:49px;font-size:20px;background-size:100% 100%}
@@ -917,7 +917,7 @@ body.navmode #radarInfo{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 1
     <div class="vcH">So geht's – Beispiele</div>
     <div class="vcEx">
       <b>Ziel</b> „Nach Köln“ · „Navigation Wuppertal“ · „Burgunderstraße 41 in Wuppertal“ · „Navigiere zum Edeka in Winterberg“ · „Nach Hause“<br>
-      <b>Unterwegs</b> „Wann komme ich an?“ · „Wie weit noch?“ · „Navigation beenden“<br>
+      <b>Unterwegs</b> „Wann sind wir da?“ · „Ankunftszeit“ · „Wie lange noch?“ · „Wie weit noch?“ · „Navigation beenden“<br>
       <b>Suchen</b> „Nächste Tankstelle“ · „Stellplatz“ · „Campingplatz“ · „Entsorgung“ · „Supermarkt“ · „Toilette“ · „Parkplätze“ · „Rastplätze“ · „Günstige Stellplätze“ · „Wikipedia“ · „Meine Plätze“<br>
       <b>Radio</b> „Radio an / aus“ · „Radio lauter / leiser“ · „Radio auf 30 Prozent“ · „Sender 2“ / „Radiosender eins“<br>
       <b>Ansagen</b> „Ansagen lauter / leiser“ · „Ansage auf 80 Prozent“ · „Ansagen aus / an“<br>
@@ -2461,8 +2461,7 @@ function updateAhead(){
       const inside=d<=0, left=Math.max(0,t.along+(t.len||0)-R.along);
       const when = inside ? (t.len>100 ? 'noch '+fmtDist(left) : 'jetzt') : 'in '+fmtDist(d);
       const prog = inside && t.len>100 ? Math.round(100*(1-left/t.len)) : (!inside && d<2000 ? Math.round(100*(1-d/2000)) : null);
-      cand.push({d: d<450 ? -1 : Math.max(0,d), cls:'big sev-'+(t.sev||'tight'), html:`<div class="ihead"><div class="tri">!</div><div style="min-width:0"><div class="ittl">${esc(t.title)}</div><div class="iwhen">${when}</div></div>`+
-        `<div class="imeta">${t.road?`<span>${esc(t.road)}</span>`:''}${t.len>100?`<span>${fmtDist(t.len)} lang</span>`:''}${t.delay>60?`<span>+${fmtTime(t.delay)}</span>`:''}</div></div>`+
+      cand.push({d: d<450 ? -1 : Math.max(0,d), cls:'big sev-'+(t.sev||'tight'), html:`<div class="ihead"><div class="tri">!</div><div style="min-width:0;flex:1"><div class="ittl">${esc(t.title)}</div><div class="iwhen"><b>${when}</b><span class="imeta">${t.road?`<span>${esc(t.road)}</span>`:''}${t.len>100?`<span>${fmtDist(t.len)} lang</span>`:''}${t.delay>60?`<span>+${fmtTime(t.delay)}</span>`:''}</span></div></div></div>`+
         (t.text && !t.title.toLowerCase().includes(t.text.toLowerCase())?`<div class="itext">${esc(t.text)}</div>`:'')+
         (prog!=null?`<div class="bar"><i style="width:${Math.max(3,prog)}%"></i></div>`:'')});
       { const tk='t'+t.id;   // jede Meldung im Infofeld wird auch angesagt (auch orange: Fahrstreifen gesperrt, Baustelle …)
@@ -5127,9 +5126,10 @@ async function vcRun(t,dry,noDest){
     const isCat=vcIsCat(d) && !/\bnach /.test(t);   // „nach Essen“ = Stadt, „zum Essen“ = Kategorie
     if (!isCat){ if (dry) return true; await vcGo(d,false); return true; }
   }
-  if (/wann .*an|ankunft|ankommen|wie lange noch|wie weit|wie viele kilometer/.test(t)){
+  if (/wann .*\b(an|da)\b|ankunft|ankommen|wie lange (noch|dauert|brauch|fahr)|wie weit|wie viele kilometer|kilometer noch|wie viel(e)? (noch|zeit)|bald da|sind wir da|restzeit|restfahrzeit|fahrzeit|entfernung|verbleibend|noch zu fahren/.test(t)){
     if (dry) return true; if (!R){ tell('Es ist keine Route aktiv.'); return true; } const rest=Math.max(0,R.total-(R.along||0)), tl=R.time*(rest/R.total);
-    tell(`Noch ${fmtDist(rest).replace(" km"," Kilometer")}, Ankunft etwa um ${hm(Date.now()+tl*1000)} Uhr.`); return true; }
+    const mi=Math.round(tl/60), dur = mi<60 ? mi+' Minuten' : Math.floor(mi/60)+(Math.floor(mi/60)===1?' Stunde':' Stunden')+(mi%60?' '+(mi%60)+' Minuten':'');
+    tell(`Noch ${fmtDist(rest).replace(" km"," Kilometer")} und etwa ${dur}, Ankunft um ${hm(Date.now()+tl*1000)} Uhr.`); return true; }
   if (/navigation (beenden|stoppen|aus)|route (beenden|löschen)|ziel löschen/.test(t)){ if (dry) return true; if (nav.on) stopNav(); clearRoute(); tell('Navigation beendet.'); return true; }
   if (/radio/.test(t)){
     if (/\b(aus|stopp|stop|pause|beenden|ausschalten|ausmachen|abschalten)\b/.test(t)){ if (dry) return true; try{ if (RADIO.audio) RADIO.audio.pause(); radioRender(); }catch(_){} micPop('Radio aus'); return true; }

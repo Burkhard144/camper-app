@@ -9,6 +9,7 @@ Kopiert www/index.html und www/config.js nach app/src/main/assets/www/navi/ und 
   - Farben: Blau statt Grün
   - Name „Camper App“
   - Anbindung: Ziel von der Camper-Karte übernehmen, Kachel „Camper-Karte“ im Menü, Android-Zurück-Taste
+  - einzelne Neuerungen aus der WoMo Navi (tools/navi_extras.json): kompaktere Verkehrsmeldung, mehr Sprachbefehle zur Ankunft
 Jede Änderung wird geprüft; passt eine Stelle nicht mehr (weil sich die Reise-Navi geändert hat), bricht das Skript ab.
 Später erneut ausführen, um Verbesserungen aus der Reise-Navi zu übertragen.
 """
@@ -111,6 +112,14 @@ end = '\n})();\n</script>\n</body>'
 if html.count(end) != 1:
     sys.exit('Fehler: Ende des Hauptskripts nicht gefunden')
 html = html.replace(end, GLUE + end)
+# Einzelne Neuerungen aus der WoMo Navi nur für die Camper App (tools/navi_extras.json).
+# Steht eine davon später schon in der Reise-Navi, wird sie übersprungen; passt eine nicht mehr, gibt es nur einen Hinweis.
+import json
+for x in json.loads((pathlib.Path(__file__).resolve().parent / 'navi_extras.json').read_text(encoding='utf-8')):
+    if x['old'] in html: html = html.replace(x['old'], x['new'], 1); print('Extra:', x['desc'])
+    elif x['new'] in html: print('Extra schon enthalten:', x['desc'])
+    else: print('HINWEIS – Extra passt nicht mehr, bitte prüfen:', x['desc'])
+
 (dst / 'index.html').write_text(html, encoding='utf-8')
 
 cfg = (src / 'config.js').read_text(encoding='utf-8')
