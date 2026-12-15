@@ -143,8 +143,12 @@ async function form(p, isNew) {
     render();
   };
 }
-async function newPlace(lat, lon) {
+async function newPlace(lat, lon, pre) {
   const p = { id: 'p' + Date.now(), lat, lon, name: '', kind: 'stell', stars: 0, price: null, feat: {}, note: '', photos: [], created: Date.now() };
+  // von einem Ort der Karte übernommen (Bewerten): Name, Preis und Ausstattung vorausfüllen
+  if (pre) { Object.assign(p, { name: pre.name || '', kind: pre.kind || 'stell', price: pre.price != null && pre.price > 0 ? Math.round(pre.price * 100) / 100 : pre.price === 0 ? 0 : null, feat: Object.assign({}, pre.feat) });
+    const near = P.find(x => A.km([x.lon, x.lat], [lon, lat]) < 0.05); if (near) { form(near); return; }
+    if (p.name) { form(p, true); return; } }
   try { const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&lang=de`)).json();
     const pp = j.features && j.features[0] && j.features[0].properties; if (pp) p.name = pp.name || [pp.street, pp.city || pp.town || pp.village].filter(Boolean).join(', '); } catch (e) {}
   form(p, true);
@@ -173,6 +177,7 @@ function addPlace() {
     if (e.target.closest('#mpPick')) { A.page.close(); A.pickOnMap('Tippe auf die Karte, wo der Platz liegt', pl => newPlace(pl.lat, pl.lon)); }
   };
 }
+A.addMyPlace = newPlace;
 A.tools.mine = list;
 A.tools.addp = addPlace;
 }

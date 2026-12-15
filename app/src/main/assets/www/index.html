@@ -27,7 +27,7 @@ button,input,a{font:inherit;color:inherit}
 <body>
 <style>
 #map{position:fixed;inset:0}
-.maplibregl-ctrl-bottom-right{bottom:calc(var(--sb) + 96px)}
+.maplibregl-ctrl-bottom-left{bottom:calc(var(--sb) + 96px)}
 .maplibregl-ctrl-attrib{font-size:11px}
 .me{width:20px;height:20px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 0 0 6px rgba(31,127,219,.25),0 2px 6px rgba(0,0,0,.3)}
 .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#D32F2F;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
@@ -372,7 +372,7 @@ function mapPicker(){
 const map=window.maplibregl ? new maplibregl.Map({container:'map',style:styleSync(mapCfg.id==='sat'?'std':mapCfg.id),center:view.c,zoom:view.z,attributionControl:false,maxPitch:0}) : null;
 if (map && mapCfg.id==='sat') setTimeout(()=>setMapStyle('sat'),0);
 if (map){
-  map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-left');
   map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
 }
 const EMPTY={type:'FeatureCollection',features:[]};
@@ -384,7 +384,11 @@ async function makeIcons(){
   try{ iconFont=document.fonts.check('48px "Material Symbols Rounded"'); }catch(e){}
   ORDER.forEach(k=>addIcon(L[k]));
 }
-function addIcon(d){
+// Übernachtungsplätze bekommen ein kleines Abzeichen: € (kostet) oder 0 € (gratis)
+const BADGE=new Set(['stell','cheap','camp','womopark','park','rast','hof']);
+function addIcon(d){ drawIcon(d,''); if (BADGE.has(d.k)){ drawIcon(d,'-paid'); drawIcon(d,'-free'); } }
+function priceBadge(k,t){ if (!BADGE.has(k)) return ''; const v=priceEUR(t); if (v===0) return '-free'; if ((v!=null&&v>0)||t.fee==='yes') return '-paid'; return ''; }
+function drawIcon(d,v){
   const s=64, c=document.createElement('canvas'); c.width=c.height=s; const x=c.getContext('2d');
   x.shadowColor='rgba(0,0,0,.35)'; x.shadowBlur=5; x.shadowOffsetY=2;
   x.beginPath(); x.arc(32,31,27,0,7); x.fillStyle='#fff'; x.fill();
@@ -394,7 +398,9 @@ function addIcon(d){
   x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle';
   if (iconFont){ x.font='31px "Material Symbols Rounded"'; x.fillText(d.icon,32,32); }
   else { x.font='800 24px sans-serif'; x.fillText(short(d)[0],32,32); }
-  const id='i-'+d.k; if (map.hasImage(id)) map.removeImage(id);
+  if (v){ x.beginPath(); x.arc(50,13,11,0,7); x.fillStyle='#fff'; x.fill(); x.beginPath(); x.arc(50,13,9,0,7); x.fillStyle=v==='-free'?'#2E9D52':'#F59E0B'; x.fill();
+    x.fillStyle='#fff'; x.font=v==='-free'?'800 10px Overpass, sans-serif':'800 13px Overpass, sans-serif'; x.fillText(v==='-free'?'0€':'€',50,14); }
+  const id='i-'+d.k+v; if (map.hasImage(id)) map.removeImage(id);
   map.addImage(id,x.getImageData(0,0,s,s),{pixelRatio:2});
 }
 function shade(hex,p){ const n=parseInt(hex.slice(1),16); const f=v=>Math.max(0,Math.min(255,Math.round(v+(p<0?v*p:(255-v)*p)))); return '#'+[n>>16,(n>>8)&255,n&255].map(f).map(v=>v.toString(16).padStart(2,'0')).join(''); }
@@ -526,7 +532,7 @@ function draw(){
   const src=map&&map.getSource('pois'); if (!src) return;
   const fs=[];
   ORDER.forEach((k,o)=>{ if (!active.has(k)||!DATA[k]) return;
-    for (const it of DATA[k].items) fs.push({type:'Feature',geometry:{type:'Point',coordinates:[it.lon,it.lat]},properties:{k,u:it.u,o,n:it.t.name||''}}); });
+    for (const it of DATA[k].items) fs.push({type:'Feature',geometry:{type:'Point',coordinates:[it.lon,it.lat]},properties:{k,u:it.u,o,n:it.t.name||'',pb:priceBadge(k,it.t)}}); });
   src.setData({type:'FeatureCollection',features:fs});
 }
 
@@ -641,11 +647,13 @@ $('#card').addEventListener('click',e=>{
   if (act==='route'){ if (App.routeTo) App.routeTo(pl); else toast('Navigation wird geladen …'); }
   else if (act==='wish'){ if (App.wishAdd) App.wishAdd(pl); }
   else if (act==='wx'){ weather(pl.lon,pl.lat,pl.name); }
+  else if (act==='rate'||act==='mine'){ if (App.addMyPlace) App.addMyPlace(pl.lat,pl.lon,pl.pre); }
+  else if (act==='near'){ if (App.nearList) App.nearList({name:pl.name,lat:pl.lat,lon:pl.lon}); }
 });
 // Karte für einen beliebigen Ort (Suche, angetippter Punkt, Wunschliste)
 function showPlace(pl){
   openCard(`<div class="chd"><span class="ic" style="background:#D32F2F"><span class="ms">location_on</span></span><h2>${esc(pl.name||'Gewählter Ort')}<small>${esc(pl.sub||'')}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
-  <div class="body"><div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button></div></div>`);
+  <div class="body"><div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button>${pl.mark?'<button class="b3" data-act="near"><span class="ms">near_me</span>In der Nähe</button><button class="b3" data-act="mine"><span class="ms">add_location_alt</span>Platz eintragen</button>':''}</div>${pl.mark?'<p class="muted" style="margin:8px 2px 0">Lange auf die Karte drücken setzt einen neuen Punkt.</p>':''}</div>`);
   cardPlace=pl; setSel([pl.lon,pl.lat]);
 }
 
@@ -680,9 +688,11 @@ function showPoi(u){
   openCard(`<div class="chd"><span class="ic" style="background:${d.color}"><span class="ms">${d.icon}</span></span><h2>${esc(name)}<small>${esc(short(d))}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
   <div class="body">${facts.length?`<div class="facts">${facts.join('')}</div>`:''}
   ${lines.length?`<div class="lines">${lines.map(([i,v])=>`<div><span class="ms">${i}</span><span>${esc(v)}</span></div>`).join('')}</div>`:''}
-  <div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button>${web?`<a class="b3" href="${esc(web)}" target="_blank" rel="noopener"><span class="ms">language</span>Website</a>`:''}${phone?`<a class="b3" href="tel:${esc(phone.replace(/[^\d+]/g,''))}"><span class="ms">call</span>${esc(phone)}</a>`:''}</div>
+  <div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button><button class="b3" data-act="rate"><span class="ms">rate_review</span>Bewerten</button>${web?`<a class="b3" href="${esc(web)}" target="_blank" rel="noopener"><span class="ms">language</span>Website</a>`:''}${phone?`<a class="b3" href="tel:${esc(phone.replace(/[^\d+]/g,''))}"><span class="ms">call</span>${esc(phone)}</a>`:''}</div>
   <a class="osm" href="${esc(geo)}">In anderer Navi-App öffnen</a> · <a class="osm" href="https://www.openstreetmap.org/${esc(it.id)}" target="_blank" rel="noopener">Daten von OpenStreetMap</a></div>`);
-  cardPlace={lat:it.lat,lon:it.lon,name,kind:short(d)};
+  const feat={}; [['power_supply','power'],['drinking_water','water'],['sanitary_dump_station','dump'],['toilets','wc'],['shower','shower']].forEach(([a,b])=>{ if (YES(t[a])) feat[b]=true; });
+  if (/wlan|yes|wifi/.test(t.internet_access||'')) feat.wifi=true; if (t.dog==='yes'||t.dog==='leashed') feat.dogs=true;
+  cardPlace={lat:it.lat,lon:it.lon,name,kind:short(d),pre:{name,price:pr,feat,kind:it.k==='camp'?'camp':['park','womopark','rast','hof'].includes(it.k)?'park':['stell','cheap'].includes(it.k)?'stell':'sight'}};
   setSel([it.lon,it.lat]);
 }
 
@@ -781,7 +791,7 @@ $('#loc').addEventListener('click',()=>{ toast('Standort wird gesucht …',1500)
 
 // ---------- Karte ----------
 if (map){
-  map.on('styleimagemissing',e=>{ const k=String(e.id).slice(2); if (L[k]) addIcon(L[k]); });
+  map.on('styleimagemissing',e=>{ const k=String(e.id).slice(2).replace(/-(paid|free)$/,''); if (L[k]) addIcon(L[k]); });
   // nach jedem Laden eines Kartenstils (auch beim Wechsel der Kartenansicht) die eigenen Ebenen anlegen
   let firstStyle=true;
   function ownLayers(){
@@ -789,7 +799,7 @@ if (map){
     if (!map.getSource('sel')) map.addSource('sel',{type:'geojson',data:EMPTY});
     if (!map.getLayer('sel')) map.addLayer({id:'sel',type:'circle',source:'sel',paint:{'circle-radius':24,'circle-color':'rgba(31,127,219,.18)','circle-stroke-color':'#1F7FDB','circle-stroke-width':3}});
     if (!map.getLayer('poi')) map.addLayer({id:'poi',type:'symbol',source:'pois',layout:{
-      'icon-image':['concat','i-',['get','k']],'icon-size':['interpolate',['linear'],['zoom'],6,.78,12,1,16,1.12],
+      'icon-image':['concat','i-',['get','k'],['coalesce',['get','pb'],'']],'icon-size':['interpolate',['linear'],['zoom'],6,.78,12,1,16,1.12],
       'icon-allow-overlap':false,'icon-padding':1,'symbol-sort-key':['get','o'],
       'text-field':['step',['zoom'],'',13,['get','n']],'text-font':['Noto Sans Bold'],'text-size':12,
       'text-offset':[0,1.45],'text-anchor':'top','text-optional':true,'text-max-width':9},
@@ -877,7 +887,11 @@ window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, onBack:[], onS
     await sleep(600); const t0=Date.now();
     while(Date.now()-t0<ms){ const s=status[k]; if (typeof s==='number'||s==='err'||s==='zoom') break; await sleep(300); }
     return (DATA[k]&&DATA[k].items)||[]; },
-  label:k=>L[k]?short(L[k]):k, priceEUR,
+  label:k=>L[k]?short(L[k]):k, priceEUR, showPoi, priceBadge,
+  // alle geladenen Orte der eingeschalteten Ebenen (für Liste und Fadenkreuz)
+  allItems(){ const out=[]; ORDER.forEach(k=>{ if (active.has(k)&&DATA[k]) DATA[k].items.forEach(it=>out.push(it)); }); return out; },
+  layerInfo:k=>L[k]&&{label:short(L[k]),color:L[k].color,icon:L[k].icon,m:L[k].m,type:L[k].type},
+  isActive:k=>active.has(k), status:k=>status[k], get cardOpen(){ return $('#card').classList.contains('open'); },
   openItem(u){ pageClose(); const it=BYU.get(u); if (!it) return false; map.flyTo({center:[it.lon,it.lat],zoom:Math.max(map.getZoom(),13)}); setTimeout(()=>showPoi(u),300); return true; },
   toggleLayer:k=>{ if (!active.has(k)) toggle(k); },
   page:{ open:pageOpen, close:pageClose, get isOpen(){ return !$('#page').hidden; } },
@@ -901,5 +915,6 @@ ui();
 <script src="handbuch.js"></script>
 <script src="tagebuch.js"></script>
 <script src="ki.js"></script>
+<script src="naehe.js"></script>
 </body>
 </html>

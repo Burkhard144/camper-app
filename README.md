@@ -12,6 +12,8 @@ Ebene auf der Karte ein oder aus, beliebig kombinierbar.
 - Werkzeuge (je ein Modul in `www/`): Fahrzeuge, Listen, Notfall, Meine Plätze, Nivellieren,
   Solar, Sprachhilfe, Bußgeld, Maut & Vignetten, Saison-Kalender (OpenHolidays), Reparatur-Handbuch,
   Reisetagebuch, Assistent
+- Karte: Kartenansicht mit 6 freien Karten (OpenFreeMap Standard/Hell/Schlicht/Nacht, OpenTopoMap, Sentinel-2),
+  Namen auf Deutsch, Preis-Abzeichen an Übernachtungsplätzen, Fadenkreuz, Liste „In der Nähe“, Punkt per langem Drücken
 - Grundsatz: alles kostenlos und ohne Anmeldung (Mindestkonfiguration), Aufrüsten freiwillig.
   Der Assistent antwortet ohne Schlüssel aus den App-Daten und gibt andere Fragen an die kostenlose
   KI-App weiter (Teilen-Menü). Ein eigener Claude-/Gemini-Schlüssel ist nur eine Option.
