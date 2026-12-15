@@ -406,7 +406,8 @@ function drawIcon(d,v){
 function shade(hex,p){ const n=parseInt(hex.slice(1),16); const f=v=>Math.max(0,Math.min(255,Math.round(v+(p<0?v*p:(255-v)*p)))); return '#'+[n>>16,(n>>8)&255,n&255].map(f).map(v=>v.toString(16).padStart(2,'0')).join(''); }
 
 // ---------- Overpass (mehrere Server, wie in der Reise-Navi) ----------
-const OVP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+// private.coffee und kumi.systems sind derselbe Dienst – deshalb nur einmal gefragt
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.openstreetmap.fr/api/interpreter'];
 let ovI=0;
 const host=u=>new URL(u).hostname.replace(/^overpass\./,'');
 // In der Android-App stellt Android die Anfrage selbst (mit Kennung und Referer, wie es die Overpass-Regeln verlangen).
@@ -437,19 +438,29 @@ async function postOverpass(url,ql,ms){
     return {status:r.status,ok:r.ok,text:await r.text()}; }
   finally{ clearTimeout(to); }
 }
+// Overpass schickt Fehler als HTML-Seite („OSM3S Response …“) – den eigentlichen Grund herausholen und verständlich machen
+function opErr(t){
+  const s=String(t||''), m=s.match(/Error<\/strong>:?\s*([\s\S]*?)<\/p>/i), msg=(m?m[1]:s).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+  if (/rate_limited|quota/i.test(msg)) return 'zu viele Anfragen, kurze Sperre';
+  if (/too busy|Dispatcher_Client.*timeout/i.test(msg)) return 'überlastet';
+  if (/timed out/i.test(msg)) return 'Abfrage dauerte zu lange';
+  if (/out of memory|run out/i.test(msg)) return 'Abfrage zu groß';
+  if (/OSM3S|openstreetmap\.org/i.test(msg) && !m) return 'Fehlerseite ohne Grund';
+  return msg.slice(0,80);
+}
 const snip=t=>String(t||'').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,70);
 async function overpass(ql){
   const errs=[];
   for (let a=0;a<OVP.length;a++){
     const k=(ovI+a)%OVP.length, h=host(OVP[k]);
     try{
-      const r=await postOverpass(OVP[k],ql,30000);
+      const r=await postOverpass(OVP[k],ql,a===0?22000:18000);
       if (!r.status){ errs.push(h+': nicht erreichbar'+(r.text?' ('+snip(r.text).slice(0,40)+')':'')); continue; }
       if (r.ok){
-        let j; try{ j=JSON.parse(r.text); }catch(e){ errs.push(h+': ungültige Antwort „'+snip(r.text)+'“'); continue; }
-        if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements&&j.elements.length)){ errs.push(h+': überlastet'); continue; }
+        let j; try{ j=JSON.parse(r.text); }catch(e){ errs.push(h+': '+opErr(r.text)); continue; }
+        if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements&&j.elements.length)){ errs.push(h+': '+opErr(j.remark)); continue; }
         ovI=k; return j; }
-      errs.push(h+': Fehler '+r.status); if (r.status===400) break; await sleep(r.status===429?2500:800);
+      errs.push(h+': '+(r.status===429?'zu viele Anfragen':r.status===504||r.status===503?'überlastet':'Fehler '+r.status+(r.text?' – '+opErr(r.text):''))); if (r.status===400) break; await sleep(r.status===429?2500:800);
     }catch(e){ errs.push(h+': '+(e.name==='AbortError'?'Zeitüberschreitung':navigator.onLine===false?'offline':'nicht erreichbar')); }
   }
   throw new Error(errs.join(' · ')||'unbekannt');
@@ -486,7 +497,26 @@ async function photonLayer(k,bb){
 
 // ---------- Ebenen laden ----------
 const LIM=250, queue=[], retry={}; let busy=false;
-function want(k){ if (!queue.includes(k)) queue.push(k); pump(); }
+function want(k){ quick(k); if (!queue.includes(k)) queue.push(k); pump(); }
+// schnell zuerst: Kurzinfos von Photon (in Sekunden da), die vollständigen Daten von Overpass kommen danach
+const quickBusy={};
+async function quick(k){
+  const d=L[k]; if (!d||d.type!==P||quickBusy[k]||map.getZoom()<d.minZ||!phTags(d).length) return;
+  if (DATA[k]){ const b=map.getBounds(), D=DATA[k]; if (b.getWest()>=D.bb[0]&&b.getSouth()>=D.bb[1]&&b.getEast()<=D.bb[2]&&b.getNorth()<=D.bb[3]) return; }
+  quickBusy[k]=true;
+  try{
+    const b=map.getBounds(), dx=(b.getEast()-b.getWest())*.15, dy=(b.getNorth()-b.getSouth())*.15;
+    const bb=[b.getWest()-dx,b.getSouth()-dy,b.getEast()+dx,b.getNorth()+dy];
+    let lite=null; try{ lite=await photonLayer(k,bb); }catch(_){}
+    if (!active.has(k)||!lite) return;
+    // vollständige Daten für diesen Ausschnitt nicht überschreiben
+    if (DATA[k]&&!DATA[k].lite&&!needs(k)) return;
+    (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u));
+    DATA[k]={items:lite,bb,z:map.getZoom(),full:false,lite:true,quickAt:Date.now()};
+    if (status[k]!=='load'||lite.length) status[k]=lite.length;
+    draw(); ui();
+  } finally{ quickBusy[k]=false; }
+}
 async function pump(){ if (busy) return; busy=true; while(queue.length){ const k=queue.shift(); if (active.has(k)) await loadLayer(k); } busy=false; }
 function needs(k){
   const D=DATA[k]; if (!D) return true;
@@ -502,11 +532,13 @@ async function loadLayer(k){
   const bb=[b.getWest()-dx,b.getSouth()-dy,b.getEast()+dx,b.getNorth()+dy];
   const bs=[bb[1],bb[0],bb[3],bb[2]].map(v=>v.toFixed(4)).join(',');
   const ql=`[out:json][timeout:25];(${d.q.map(f=>`nwr${f}(${bs});`).join('')});out center tags ${LIM};`;
-  status[k]='load'; ui();
+  if (!(DATA[k]&&DATA[k].lite&&DATA[k].items.length)) { status[k]='load'; ui(); }
   try{
     const j=await overpass(ql);
     if (!active.has(k)) return;
     const els=j.elements||[], items=[];
+    // leere Antwort, obwohl Photon hier Orte kennt (z. B. Server ohne Daten für diese Gegend): Kurzinfos behalten
+    if (!els.length && DATA[k]&&DATA[k].lite&&DATA[k].items.length) throw new Error('keine Daten von '+host(OVP[ovI]));
     for (const el of els){
       const lat=el.lat??el.center?.lat, lon=el.lon??el.center?.lon; if (lat==null||lon==null) continue;
       const t=el.tags||{}; if (d.f && !d.f(t)) continue;
@@ -518,13 +550,15 @@ async function loadLayer(k){
     retry[k]=0;
   }catch(e){ status._err=e.message;
     // Ersatz: Kurzinfos über Photon, damit die Karte nicht leer bleibt
-    let lite=null; try{ lite=await photonLayer(k,bb); }catch(_){}
+    let lite=DATA[k]&&DATA[k].lite&&DATA[k].items.length?DATA[k].items:null;
+    if (!lite){ try{ lite=await photonLayer(k,bb); }catch(_){} }
     if (!active.has(k)) return;
-    if (lite){ (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u)); DATA[k]={items:lite,bb,z,full:false,lite:true}; status[k]=lite.length; }
+    if (lite===DATA[k]?.items) status[k]=lite.length;
+    else if (lite){ (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u)); DATA[k]={items:lite,bb,z,full:false,lite:true}; status[k]=lite.length; }
     else status[k]='err';
-    // Overpass von selbst noch zweimal versuchen (nach 8 und 16 Sekunden)
+    // Overpass von selbst noch zweimal versuchen (nach 30 und 90 Sekunden – überlastete Server nicht drängen)
     const n=(retry[k]||0)+1; retry[k]=n;
-    if (n<=2) setTimeout(()=>{ if (active.has(k) && (status[k]==='err' || DATA[k]?.lite)) want(k); },8000*n);
+    if (n<=2) setTimeout(()=>{ if (active.has(k) && (status[k]==='err' || DATA[k]?.lite)) want(k); },n===1?30000:90000);
   }
   draw(); ui();
 }
@@ -599,8 +633,8 @@ function renderHint(){
   let html='';
   if (loading.length) html=`<span class="ms spin">progress_activity</span>Lade ${esc(loading.map(k=>short(L[k])).join(', '))} …`;
   else if (zoom.length) html=`<span class="ms">zoom_in</span>Näher heranzoomen für ${esc(zoom.map(k=>short(L[k])).join(', '))}`;
-  else if (err.length) html=`<span class="ms">cloud_off</span><span>Ortsdaten nicht erreichbar (${esc(status._err||'unbekannt')}). Neuer Versuch läuft. Mehr → „Verbindung prüfen“ zeigt Details.</span>`;
-  else if (lite.length) html=`<span class="ms">info</span><span>Ortsdaten-Server überlastet – ${esc(lite.map(k=>short(L[k])).join(', '))} vorerst nur mit Kurzinfos. Neuer Versuch läuft.</span>`;
+  else if (err.length) html=`<span class="ms">cloud_off</span><span>${esc(err.map(k=>short(L[k])).join(', '))}: Ortsdaten gerade nicht erreichbar. Neuer Versuch läuft. <small style="display:block;opacity:.75;font-weight:600">${esc(status._err||'')}</small></span>`;
+  else if (lite.length) html=`<span class="ms">info</span><span>${esc(lite.map(k=>short(L[k])).join(', '))}: Kurzinfos – Preise und Ausstattung folgen, sobald der Ortsdaten-Server antwortet.</span>`;
   else if (tapWx) html=`<span class="ms">touch_app</span>Tippe auf die Karte für das Wetter dort`;
   else if (pick) html=`<span class="ms">touch_app</span><span>${esc(pick.text)}</span>`;
   setHTML(h,html); h.hidden=!html;
