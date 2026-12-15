@@ -2559,11 +2559,11 @@ async function overpassOne(url, ql, ms, ctrl){
   finally{ clearTimeout(to); }
 }
 async function overpassTry(ql, quick){
-  const n=SRV.overpass.length; let last='';
+  const OV=SRV.overpass.filter(u=>!(/kumi\.systems/.test(u)&&SRV.overpass.some(x=>/private\.coffee/.test(x)))), n=OV.length; let last='';
   for (let attempt=0; attempt<(quick?2:n); attempt++){
     const k=(opIdx+attempt)%n, ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),quick?12000:25000);
     try{
-      const r=await fetch(SRV.overpass[k],{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(ql)});
+      const r=await fetch(OV[k],{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(ql)});
       if (r.ok){ const j=await r.json(); clearTimeout(to);
         if (j.remark && /runtime error|timed out|out of memory|Query run out/i.test(j.remark) && !(j.elements&&j.elements.length)){ last='Server überlastet'; continue; }
         opIdx=k; return j; }
@@ -2840,9 +2840,27 @@ async function phCat(k, ctx){
   if (ctx.onRoute) list=list.filter(p=>p.off<=Math.max(1500,POI[k].r*1.5));
   return sortItems(list, ctx).slice(0,60);
 }
+// Camper App: Overpass gebündelt – statt einer Abfrage je Kategorie zwei für die ganze Übersicht.
+// Zuerst die Kategorien, die nur Overpass kennt (LPG, Stellplatz bis 15 €, WoMo-Parkplatz), danach die übrigen (Preise und Details zu den Photon-Treffern).
+const OVB=new Map();
+function ovBatchQuery(ks, ctx){
+  const poly = ctx.onRoute ? polyStr(samplePts(ctx.ahead, ctx.ahead+ctx.range, 800)) : null;
+  return `[out:json][timeout:${Math.min(45,15+4*ks.length)}];`+ks.map(k=>{ const c=POI[k]; return `nwr${c.f}(${ctx.onRoute?`around:${c.r},${poly}`:bboxAround(ctx.center[0],ctx.center[1],c.ov)});out center tags 150;`; }).join('');
+}
+function ovBatchStart(ctx){
+  const ks=OV_PRIO.filter(k=>POI[k]&&POI[k].f&&!OVB.has(ctx.key+'|'+k)&&!cacheGet('c'+k+ctx.key, k==='fuel'?180000:600000));
+  if (ks.length<2) return;
+  const only=ks.filter(k=>!PH_TAGS[k]), rest=ks.filter(k=>PH_TAGS[k]);
+  const run=(list,fast)=>list.length ? overpass(ovBatchQuery(list,ctx),fast).then(j=>{ const m=new Map(); (j.elements||[]).forEach(el=>m.set(el.type+el.id,el)); return [...m.values()]; }) : Promise.resolve([]);
+  const pA=run(only,'quick'), pB=pA.catch(()=>{}).then(()=>run(rest,true));
+  const reg=(list,pr)=>{ list.forEach(k=>OVB.set(ctx.key+'|'+k,pr)); pr.catch(()=>list.forEach(k=>OVB.delete(ctx.key+'|'+k))); };
+  reg(only,pA); reg(rest,pB);
+  setTimeout(()=>ks.forEach(k=>OVB.delete(ctx.key+'|'+k)),600000);
+}
 function overpassCat(k, ctx){
   if (!POI[k].f) return Promise.resolve(null);
-  return overpass(catQuery(k,ctx),'quick').then(j=>sortItems((j.elements||[]).map(el=>toItem(el,k,ctx)).filter(p=>p.ll[0]!=null && (!POI[k].filter || POI[k].filter(p.t))), ctx).slice(0,60)).catch(()=>null);
+  const els = OVB.get(ctx.key+'|'+k) || overpass(catQuery(k,ctx),'quick').then(j=>j.elements||[]);
+  return els.then(list=>sortItems(list.filter(el=>POI[k].test(el.tags||{})).map(el=>toItem(el,k,ctx)).filter(p=>p.ll[0]!=null && (!POI[k].filter || POI[k].filter(p.t))), ctx).slice(0,60)).catch(()=>null);
 }
 function mergeItems(a, b, ctx){
   const m=new Map(); (a||[]).forEach(p=>m.set(p.osm||p.id,p)); (b||[]).forEach(p=>m.set(p.osm||p.id,p));
@@ -2881,6 +2899,7 @@ async function loadOverview(ctx, my){
   tkState.err=null;
   if (S.tkKey && catOn('fuel')) tankerkoenig(ctx.onRoute, ctx.here, ctx.ahead).then(tk=>{ if (tk && tk.length){ tk.forEach(p=>p.cat='fuel'); ov.fuelTk=tk; render(); } }).catch(e=>{ tkState.err=e.message||'Fehler'; render(); });
   const queue=OV_PRIO.slice();
+  ovBatchStart(ctx);   // Camper App: Overpass gebündelt
   const worker=async()=>{ while(queue.length){ const k=queue.shift(); if (my!==poiReq) return;
     try{ ov[k]=await fetchCat(k,ctx,list=>{ ov[k]=list; render(); }); }catch(e){ st.failed++; st.err=e.message; ov[k]=[]; }
     st.done++; render(); } };
@@ -3442,7 +3461,7 @@ function drawPois(){
 // ---------- Fadenkreuz: mit dem Finger über die Punkte ziehen, Infos gehen von selbst auf und zu ----------
 const XC={x:null, y:null, hit:null, raf:0};
 function showCross(){
-  const el=$('#poiCross'), on=!$('#poiPanel').hidden && pois.length>0;
+  const el=$('#poiCross'), on=false;   // Camper App: Fadenkreuz im Navi-Teil abgeschaltet
   el.hidden=!on; if (!on){ XC.hit=null; return; }
   if (XC.x==null){
     const W=innerWidth, H=innerHeight, pr=$('#poiPanel').getBoundingClientRect();

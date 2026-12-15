@@ -10,6 +10,7 @@ Kopiert www/index.html und www/config.js nach app/src/main/assets/www/navi/ und 
   - Name „Camper App“
   - Anbindung: Ziel von der Camper-Karte übernehmen, Kachel „Camper-Karte“ im Menü, Android-Zurück-Taste
   - einzelne Neuerungen aus der WoMo Navi (tools/navi_extras.json): kompaktere Verkehrsmeldung, mehr Sprachbefehle zur Ankunft
+  - ohne Fadenkreuz; schneller: „Unterwegs finden“ fragt Overpass gebündelt, doppelter Server (kumi = private.coffee) entfällt
 Jede Änderung wird geprüft; passt eine Stelle nicht mehr (weil sich die Reise-Navi geändert hat), bricht das Skript ab.
 Später erneut ausführen, um Verbesserungen aus der Reise-Navi zu übertragen.
 """
@@ -38,6 +39,41 @@ swap('<title>Reise Navi</title>', '<title>Camper App – Navigation</title>')
 swap('<meta name="apple-mobile-web-app-title" content="Reise Navi">', '<meta name="apple-mobile-web-app-title" content="Camper App">')
 if re.search(r'unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com', html):
     sys.exit('Fehler: es sind noch externe Bibliotheken eingebunden')
+
+# Navi-Teil der Camper App: ohne Fadenkreuz (die große Karte hat ein eigenes)
+swap("  const el=$('#poiCross'), on=!$('#poiPanel').hidden && pois.length>0;",
+     "  const el=$('#poiCross'), on=false;   // Camper App: Fadenkreuz im Navi-Teil abgeschaltet")
+# Schneller: private.coffee und kumi.systems sind derselbe Dienst – nur einmal fragen
+swap("  const n=SRV.overpass.length; let last='';",
+     "  const OV=SRV.overpass.filter(u=>!(/kumi\\.systems/.test(u)&&SRV.overpass.some(x=>/private\\.coffee/.test(x)))), n=OV.length; let last='';")
+swap("const r=await fetch(SRV.overpass[k],{method:'POST'", "const r=await fetch(OV[k],{method:'POST'")
+# Schneller: „Unterwegs finden“ fragt Overpass gebündelt (2 Abfragen statt einer je Kategorie)
+swap("""function overpassCat(k, ctx){
+  if (!POI[k].f) return Promise.resolve(null);
+  return overpass(catQuery(k,ctx),'quick').then(j=>sortItems((j.elements||[]).map(el=>toItem(el,k,ctx)).filter(p=>p.ll[0]!=null && (!POI[k].filter || POI[k].filter(p.t))), ctx).slice(0,60)).catch(()=>null);
+}""", """// Camper App: Overpass gebündelt – statt einer Abfrage je Kategorie zwei für die ganze Übersicht.
+// Zuerst die Kategorien, die nur Overpass kennt (LPG, Stellplatz bis 15 €, WoMo-Parkplatz), danach die übrigen (Preise und Details zu den Photon-Treffern).
+const OVB=new Map();
+function ovBatchQuery(ks, ctx){
+  const poly = ctx.onRoute ? polyStr(samplePts(ctx.ahead, ctx.ahead+ctx.range, 800)) : null;
+  return `[out:json][timeout:${Math.min(45,15+4*ks.length)}];`+ks.map(k=>{ const c=POI[k]; return `nwr${c.f}(${ctx.onRoute?`around:${c.r},${poly}`:bboxAround(ctx.center[0],ctx.center[1],c.ov)});out center tags 150;`; }).join('');
+}
+function ovBatchStart(ctx){
+  const ks=OV_PRIO.filter(k=>POI[k]&&POI[k].f&&!OVB.has(ctx.key+'|'+k)&&!cacheGet('c'+k+ctx.key, k==='fuel'?180000:600000));
+  if (ks.length<2) return;
+  const only=ks.filter(k=>!PH_TAGS[k]), rest=ks.filter(k=>PH_TAGS[k]);
+  const run=(list,fast)=>list.length ? overpass(ovBatchQuery(list,ctx),fast).then(j=>{ const m=new Map(); (j.elements||[]).forEach(el=>m.set(el.type+el.id,el)); return [...m.values()]; }) : Promise.resolve([]);
+  const pA=run(only,'quick'), pB=pA.catch(()=>{}).then(()=>run(rest,true));
+  const reg=(list,pr)=>{ list.forEach(k=>OVB.set(ctx.key+'|'+k,pr)); pr.catch(()=>list.forEach(k=>OVB.delete(ctx.key+'|'+k))); };
+  reg(only,pA); reg(rest,pB);
+  setTimeout(()=>ks.forEach(k=>OVB.delete(ctx.key+'|'+k)),600000);
+}
+function overpassCat(k, ctx){
+  if (!POI[k].f) return Promise.resolve(null);
+  const els = OVB.get(ctx.key+'|'+k) || overpass(catQuery(k,ctx),'quick').then(j=>j.elements||[]);
+  return els.then(list=>sortItems(list.filter(el=>POI[k].test(el.tags||{})).map(el=>toItem(el,k,ctx)).filter(p=>p.ll[0]!=null && (!POI[k].filter || POI[k].filter(p.t))), ctx).slice(0,60)).catch(()=>null);
+}""")
+swap("  const queue=OV_PRIO.slice();\n", "  const queue=OV_PRIO.slice();\n  ovBatchStart(ctx);   // Camper App: Overpass gebündelt\n")
 
 # Blau statt Grün (Knöpfe „Los“, „Als Ziel“ usw.)
 swap('--go:#178049;', '--go:#1F7FDB;')

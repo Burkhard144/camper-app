@@ -1,0 +1,51 @@
+// Camper App – „Datenschutz & Quellen“ für die Karte und alle Werkzeuge (der Navi-Teil hat seine eigene Seite in den Einstellungen).
+// Herausgeber und Kontakt kommen aus navi/config.js (NAVI_OWNER, NAVI_CONTACT, NAVI_AUTHORITY).
+(() => {
+const A = window.App, { esc } = A;
+const L = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+function open() {
+  const owner = (window.NAVI_OWNER || '').trim(), contact = (window.NAVI_CONTACT || '').trim(), auth = (window.NAVI_AUTHORITY || '').trim();
+  const ov = ['overpass-api.de', 'overpass.private.coffee', 'overpass.openstreetmap.fr'];
+  A.page.open('Datenschutz & Quellen', `<div class="box legal">
+  ${owner ? `<h3>Herausgeber und Verantwortlicher</h3><p>${esc(owner)}${contact ? `<br>E-Mail: ${L('mailto:' + contact, esc(contact))}` : ''}</p>
+  <p>Die Camper App ist ein privates Projekt, unentgeltlich und ohne kommerzielle Absicht.</p>` : ''}
+  <h3>Datenschutz</h3>
+  <p>Die Camper App hat keinen eigenen Server, kein Benutzerkonto, keine Werbung, kein Tracking und keine Cookies. Der Herausgeber erhält keine Daten von dir.</p>
+  <p><b>Nur auf deinem Handy gespeichert:</b> Fahrzeuge, Einstellungen, eigene Plätze mit Fotos und Bewertungen, Reisetagebuch mit Fotos, Pack- und Checklisten, Wunschliste, eigene Notrufnummern, das Notfallprofil, der Verlauf des Assistenten und – nur wenn du einen einträgst – ein eigener KI-Schlüssel. Du löschst alles, indem du die App-Daten löschst oder die App deinstallierst.</p>
+  <p>Dein Standort wird auf dem Gerät verwendet. An einen Dienst geht nur, was für die jeweilige Funktion nötig ist – zum Beispiel der Kartenausschnitt für die Suche nach Plätzen oder der ungefähre Ort fürs Wetter. Dabei sehen die Dienste technisch deine IP-Adresse und die Anfrage:</p>
+  <ul>
+    <li>Karten: OpenFreeMap; je nach Auswahl OpenTopoMap oder das Satellitenbild von EOX IT Services (Österreich)</li>
+    <li>Plätze und Orte: Overpass-Server (${ov.join(', ')}) und Photon von komoot (auch Orts- und Adresssuche)</li>
+    <li>Wetter, Luftqualität und Pollen: Open-Meteo</li>
+    <li>Unwetterwarnungen in Deutschland: Bright Sky (Daten des Deutschen Wetterdienstes)</li>
+    <li>Regenradar (nur wenn eingeschaltet): RainViewer · Rad- und Wanderwege (nur wenn eingeschaltet): Waymarked Trails</li>
+    <li>Saison-Kalender: OpenHolidays API</li>
+    <li>Nur wenn du es antippst: „KI-App fragen“ gibt deine Frage mit Fahrzeug und ungefährem Ort an die App weiter, die du im Teilen-Menü auswählst; „In anderer App öffnen“ an park4night, Search for Sites oder deine Navi-App</li>
+    <li>Nur mit eigenem Schlüssel: Anthropic (Claude) oder Google (Gemini) für den Assistenten</li>
+    <li>Sprachaufnahme und Vorlesen erledigen die Sprachdienste deines Handys (meist Google). Die Camper App speichert keine Aufnahmen.</li>
+  </ul>
+  <p>Für die Navigation gilt zusätzlich die Seite „Datenschutz &amp; Rechtliches“ in den Einstellungen des Navi-Teils.</p>
+  <h3>Rechtsgrundlagen und deine Rechte</h3>
+  <p>Die Anfragen an die Dienste sind nötig, damit die jeweilige Funktion arbeitet (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Standort, Kamera, Mikrofon und Fotos nutzt die App nur, wenn du sie freigibst (Einwilligung, Art. 6 Abs. 1 lit. a DSGVO) – zurücknehmen kannst du das jederzeit in den Einstellungen deines Handys. Einige Dienste sitzen außerhalb der EU, etwa in den USA; dorthin geht nur die jeweilige Anfrage mit deiner IP-Adresse.</p>
+  <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Der Herausgeber speichert keine Daten über dich.${contact ? ' Fragen gern per E-Mail.' : ''} Beschweren kannst du dich bei einer Datenschutz-Aufsichtsbehörde${auth ? ', zuständig ist: ' + esc(auth) : ''}.</p>
+  <h3>Hinweise zur Nutzung</h3>
+  <p>Kostenlos und ohne Gewähr. Plätze, Preise, Öffnungszeiten, Bußgelder, Maut und Vignetten können fehlen, veraltet oder falsch sein – vor Ort und beim Betreiber prüfen. Verkehrszeichen und Straßenverkehrsordnung haben immer Vorrang. Das Reparatur-Handbuch ersetzt keine Fachwerkstatt; Gas- und 230-V-Anlagen nur vom Fachbetrieb reparieren lassen. Im Notfall: 112.</p>
+  <h3>Quellen und Lizenzen</h3>
+  <ul>
+    <li>Kartendaten und Plätze © OpenStreetMap-Mitwirkende, ${L('https://www.openstreetmap.org/copyright', 'Open Database License (ODbL)')} · ${L('https://www.openstreetmap.org/fixthemap', 'Fehler in der Karte melden')}</li>
+    <li>Karten „Standard“, „Hell“, „Schlicht“, „Nacht“: ${L('https://openfreemap.org', 'OpenFreeMap')}, © OpenMapTiles</li>
+    <li>Topografisch: ${L('https://opentopomap.org', 'OpenTopoMap')} (CC-BY-SA), Höhendaten SRTM</li>
+    <li>Satellitenbild: ${L('https://cloudless.eox.at', 'EOxCloudless')} by EOX IT Services GmbH (Contains modified Copernicus Sentinel data), frei für nicht-kommerzielle Nutzung (CC BY-NC-SA 4.0)</li>
+    <li>Wetter: ${L('https://open-meteo.com', 'Open-Meteo.com')} (CC BY 4.0) · Luft und Pollen: Copernicus Atmosphere Monitoring Service (CAMS) über Open-Meteo</li>
+    <li>Unwetterwarnungen: Deutscher Wetterdienst (Open Data), abgerufen über ${L('https://brightsky.dev', 'Bright Sky')}</li>
+    <li>Regenradar: ${L('https://www.rainviewer.com', 'Weather data by RainViewer')} (frei für private, nicht-kommerzielle Nutzung)</li>
+    <li>Rad- und Wanderwege: ${L('https://waymarkedtrails.org', 'Waymarked Trails')}, Daten © OpenStreetMap-Mitwirkende</li>
+    <li>Suche: ${L('https://photon.komoot.io', 'Photon')} (komoot) · Ferien und Feiertage: ${L('https://www.openholidaysapi.org', 'OpenHolidays API')}</li>
+    <li>Bußgelder: Bußgeldkatalog (Stand November 2026) und ADAC-Übersicht Ausland (Stand März 2026); Maut- und Vignettenpreise 2026 nach Angaben der Betreiber – ohne Gewähr</li>
+    <li>In der App enthalten (nichts wird von fremden Servern nachgeladen): Kartenprogramm MapLibre GL JS (BSD-3-Clause), Schrift Overpass (SIL Open Font License 1.1), Symbole Material Symbols von Google (Apache License 2.0), QR-Code-Erzeugung qrcode-generator von Kazuhiko Arase (MIT)</li>
+    <li>Genannte Marken wie park4night, Search for Sites, Claude, Gemini oder ChatGPT gehören ihren Inhabern. Die Camper App ist mit ihnen nicht verbunden.</li>
+  </ul></div>
+  <style>.legal p,.legal li{font-size:14px;line-height:1.5}.legal ul{padding-left:20px;margin:4px 0 8px}.legal h3{margin-top:14px}.legal a{color:var(--acc)}</style>`);
+}
+A.tools.legal = open;
+})();

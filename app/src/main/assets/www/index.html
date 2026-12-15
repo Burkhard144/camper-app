@@ -367,7 +367,7 @@ function mapPicker(){
   <div class="body"><div class="mpk">${MAPS.map(([id,n,sub,ic])=>`<button class="b3${mapCfg.id===id?' on':''}" data-style="${id}"><span class="ms">${ic}</span><span><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`).join('')}</div>
   <div class="ckrow" style="margin-top:6px"><button class="ck${mapCfg.de?' on':''}" data-de aria-label="Namen auf Deutsch"><span class="ms">check</span></button><span class="tx">Länder, Orte und Gewässer auf Deutsch<br><span class="muted">aus: Namen wie vor Ort bzw. englisch</span></span></div>
   ${mapCfg.id==='otm'?'<p class="muted">Die topografische Karte ist ein fertiges Bild – ihre Namen stehen in der Landessprache.</p>':''}
-  <div class="btns"><button class="b3 btn" data-diag><span class="ms">network_check</span>Verbindung prüfen</button></div>
+  <div class="btns"><button class="b3 btn" data-diag><span class="ms">network_check</span>Verbindung prüfen</button><button class="b3 btn" data-legal><span class="ms">policy</span>Datenschutz &amp; Quellen</button></div>
   <p class="ver">Camper App${VER?' · Version '+esc(VER):''} · Kartendaten © OpenStreetMap-Mitwirkende</p></div>`);
 }
 const map=window.maplibregl ? new maplibregl.Map({container:'map',style:styleSync(mapCfg.id==='sat'?'std':mapCfg.id),center:view.c,zoom:view.z,attributionControl:false,maxPitch:0}) : null;
@@ -455,7 +455,7 @@ async function overpass(ql){
   for (let a=0;a<OVP.length;a++){
     const k=(ovI+a)%OVP.length, h=host(OVP[k]);
     try{
-      const r=await postOverpass(OVP[k],ql,a===0?22000:18000);
+      const r=await postOverpass(OVP[k],ql,a===0?26000:20000);
       if (!r.status){ errs.push(h+': nicht erreichbar'+(r.text?' ('+snip(r.text).slice(0,40)+')':'')); continue; }
       if (r.ok){
         let j; try{ j=JSON.parse(r.text); }catch(e){ errs.push(h+': '+opErr(r.text)); continue; }
@@ -518,48 +518,74 @@ async function quick(k){
     draw(); ui();
   } finally{ quickBusy[k]=false; }
 }
-async function pump(){ if (busy) return; busy=true; while(queue.length){ const k=queue.shift(); if (active.has(k)) await loadLayer(k); } busy=false; }
+async function pump(){ if (busy) return; busy=true;
+  // kurz sammeln, dann alle wartenden Ebenen zusammen in einer Abfrage holen
+  while(queue.length){ await sleep(60); const ks=queue.splice(0).filter(k=>active.has(k)&&L[k].type===P); if (ks.length) await loadLayers(ks); }
+  busy=false; }
 function needs(k){
   const D=DATA[k]; if (!D) return true;
   const b=map.getBounds(), z=map.getZoom();
   const inside=b.getWest()>=D.bb[0]&&b.getSouth()>=D.bb[1]&&b.getEast()<=D.bb[2]&&b.getNorth()<=D.bb[3];
   return !inside || D.lite || (D.full && z>=D.z+1);
 }
-async function loadLayer(k){
-  const d=L[k], z=map.getZoom();
-  if (z<d.minZ){ status[k]='zoom'; ui(); return; }
-  if (!needs(k)){ status[k]=DATA[k].items.length; ui(); return; }
+// Overpass-Filter wie ["amenity"="fuel"] oder ["shop"~"^(a|b)$"] im Gerät prüfen (für gebündelte Abfragen)
+const FCACHE=new Map();
+function fMatch(f,t){
+  let c=FCACHE.get(f);
+  if (!c){ c=[...f.matchAll(/\["([^"]+)"(=|!=|~|!~)"([^"]*)"\]/g)].map(([,k,op,v])=>[k,op,op.includes('~')?new RegExp(v):v]); FCACHE.set(f,c); }
+  return c.every(([k,op,v])=>{ const x=t[k];
+    if (op==='=') return x===v; if (op==='!=') return x!==v;
+    if (op==='~') return x!=null&&v.test(x); return x==null||!v.test(x); });
+}
+// Mehrere Ebenen in EINER Abfrage laden: schont die überlasteten Server und ist schneller als eine Abfrage je Ebene
+async function loadLayers(ks){
+  const z=map.getZoom(), todo=[];
+  for (const k of ks){ const d=L[k];
+    if (z<d.minZ){ status[k]='zoom'; continue; }
+    if (!needs(k)){ status[k]=DATA[k].items.length; continue; }
+    todo.push(k);
+  }
+  ui(); if (!todo.length) return;
   const b=map.getBounds(), dx=(b.getEast()-b.getWest())*.15, dy=(b.getNorth()-b.getSouth())*.15;
   const bb=[b.getWest()-dx,b.getSouth()-dy,b.getEast()+dx,b.getNorth()+dy];
   const bs=[bb[1],bb[0],bb[3],bb[2]].map(v=>v.toFixed(4)).join(',');
-  const ql=`[out:json][timeout:25];(${d.q.map(f=>`nwr${f}(${bs});`).join('')});out center tags ${LIM};`;
-  if (!(DATA[k]&&DATA[k].lite&&DATA[k].items.length)) { status[k]='load'; ui(); }
-  try{
-    const j=await overpass(ql);
-    if (!active.has(k)) return;
-    const els=j.elements||[], items=[];
-    // leere Antwort, obwohl Photon hier Orte kennt (z. B. Server ohne Daten für diese Gegend): Kurzinfos behalten
-    if (!els.length && DATA[k]&&DATA[k].lite&&DATA[k].items.length) throw new Error('keine Daten von '+host(OVP[ovI]));
-    for (const el of els){
-      const lat=el.lat??el.center?.lat, lon=el.lon??el.center?.lon; if (lat==null||lon==null) continue;
-      const t=el.tags||{}; if (d.f && !d.f(t)) continue;
-      const it={u:++UID,k,lat,lon,t,id:el.type+'/'+el.id}; BYU.set(it.u,it); items.push(it);
+  const ql=`[out:json][timeout:${Math.min(40,20+5*todo.length)}];`+todo.map(k=>`(${L[k].q.map(f=>`nwr${f}(${bs});`).join('')});out center tags ${LIM};`).join('');
+  todo.forEach(k=>{ if (!(DATA[k]&&DATA[k].lite&&DATA[k].items.length)) status[k]='load'; }); ui();
+  let j=null, err=null;
+  try{ j=await overpass(ql); }catch(e){ err=e; }
+  const seen=new Map();
+  if (j) for (const el of j.elements||[]) seen.set(el.type+'/'+el.id,el);
+  const els=[...seen.values()];
+  for (const k of todo){
+    if (!active.has(k)) continue;
+    const d=L[k];
+    try{
+      if (err) throw err;
+      const items=[]; let n=0;
+      for (const el of els){
+        const t=el.tags||{}; if (!d.q.some(f=>fMatch(f,t))) continue; n++;
+        const lat=el.lat??el.center?.lat, lon=el.lon??el.center?.lon; if (lat==null||lon==null) continue;
+        if (d.f && !d.f(t)) continue;
+        const it={u:++UID,k,lat,lon,t,id:el.type+'/'+el.id}; BYU.set(it.u,it); items.push(it);
+      }
+      // leere Antwort, obwohl Photon hier Orte kennt (z. B. Server ohne Daten für diese Gegend): Kurzinfos behalten
+      if (!n && DATA[k]&&DATA[k].lite&&DATA[k].items.length){ items.forEach(it=>BYU.delete(it.u)); throw new Error('keine Daten von '+host(OVP[ovI])); }
+      (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u));
+      DATA[k]={items,bb,z,full:n>=LIM};
+      status[k]=items.length;
+      retry[k]=0;
+    }catch(e){ status._err=e.message;
+      // Ersatz: Kurzinfos über Photon, damit die Karte nicht leer bleibt
+      let lite=DATA[k]&&DATA[k].lite&&DATA[k].items.length?DATA[k].items:null;
+      if (!lite){ try{ lite=await photonLayer(k,bb); }catch(_){} }
+      if (!active.has(k)) continue;
+      if (lite===DATA[k]?.items) status[k]=lite.length;
+      else if (lite){ (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u)); DATA[k]={items:lite,bb,z,full:false,lite:true}; status[k]=lite.length; }
+      else status[k]='err';
+      // Overpass von selbst noch zweimal versuchen (nach 30 und 90 Sekunden – überlastete Server nicht drängen)
+      const r=(retry[k]||0)+1; retry[k]=r;
+      if (r<=2) setTimeout(()=>{ if (active.has(k) && (status[k]==='err' || DATA[k]?.lite)) want(k); },r===1?30000:90000);
     }
-    (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u));
-    DATA[k]={items,bb,z,full:els.length>=LIM};
-    status[k]=items.length;
-    retry[k]=0;
-  }catch(e){ status._err=e.message;
-    // Ersatz: Kurzinfos über Photon, damit die Karte nicht leer bleibt
-    let lite=DATA[k]&&DATA[k].lite&&DATA[k].items.length?DATA[k].items:null;
-    if (!lite){ try{ lite=await photonLayer(k,bb); }catch(_){} }
-    if (!active.has(k)) return;
-    if (lite===DATA[k]?.items) status[k]=lite.length;
-    else if (lite){ (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u)); DATA[k]={items:lite,bb,z,full:false,lite:true}; status[k]=lite.length; }
-    else status[k]='err';
-    // Overpass von selbst noch zweimal versuchen (nach 30 und 90 Sekunden – überlastete Server nicht drängen)
-    const n=(retry[k]||0)+1; retry[k]=n;
-    if (n<=2) setTimeout(()=>{ if (active.has(k) && (status[k]==='err' || DATA[k]?.lite)) want(k); },n===1?30000:90000);
   }
   draw(); ui();
 }
@@ -721,6 +747,7 @@ $('#card').addEventListener('click',e=>{
   const sb=e.target.closest('[data-style]'); if (sb){ const id=sb.dataset.style; if (id!==mapCfg.id) setMapStyle(id); mapPicker(); return; }
   if (e.target.closest('[data-de]')){ setMapStyle(mapCfg.id,!mapCfg.de); mapPicker(); return; }
   if (e.target.closest('[data-diag]')){ diag(); return; }
+  if (e.target.closest('[data-legal]')){ closeCard(); if (tools.legal) tools.legal(); return; }
   if (e.target.closest('[data-close]')){ closeCard(); return; }
   const a=e.target.closest('[data-act]'); if (!a || !cardPlace) return;
   const pl=cardPlace, act=a.dataset.act;
@@ -998,5 +1025,7 @@ ui();
 <script src="ki.js"></script>
 <script src="naehe.js"></script>
 <script src="wetter.js"></script>
+<script src="navi/config.js"></script>
+<script src="rechtliches.js"></script>
 </body>
 </html>
