@@ -421,4 +421,28 @@ function settings() {
   };
 }
 A.tools.ai = open;
+
+// ---------- schwebender Knopf auf der Karte (durchsichtig rot, verschiebbar) ----------
+document.head.insertAdjacentHTML('beforeend', `<style>
+#aiFab{position:fixed;z-index:4;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#fff;touch-action:none;cursor:pointer;
+  background:radial-gradient(circle at 35% 30%,rgba(255,138,128,.72),rgba(211,47,47,.58) 60%,rgba(154,27,27,.62));border:2px solid rgba(255,255,255,.65);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 0 rgba(154,27,27,.45),0 8px 18px rgba(160,20,20,.32),inset 0 2px 0 rgba(255,255,255,.45)}
+#aiFab .ms{font-size:31px;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+#aiFab.drag{opacity:.85;transform:scale(1.08)}
+body:has(#sheet.open) #aiFab,body:has(#card.open) #aiFab{display:none}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', '<button id="aiFab" aria-label="Assistent – kostenlos"><span class="ms">smart_toy</span></button>');
+(() => {
+  const f = $('#aiFab'), lim = (x, y) => [Math.max(6, Math.min(innerWidth - 64, x)), Math.max(96, Math.min(innerHeight - 190, y))];
+  const place = () => { const p = store.get('aiFab', { x: 0, y: .42 }), [x, y] = lim(p.x * innerWidth + (p.x ? 0 : 12), p.y * innerHeight); f.style.left = x + 'px'; f.style.top = y + 'px'; };
+  place(); addEventListener('resize', place);
+  let d = null;
+  f.addEventListener('pointerdown', e => { f.setPointerCapture(e.pointerId); const r = f.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false }; });
+  f.addEventListener('pointermove', e => { if (!d) return; if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 9) return;
+    d.moved = true; f.classList.add('drag'); const [x, y] = lim(e.clientX - d.dx, e.clientY - d.dy); f.style.left = x + 'px'; f.style.top = y + 'px'; });
+  const up = () => { if (!d) return; const m = d.moved; d = null; f.classList.remove('drag');
+    if (m) { const r = f.getBoundingClientRect(); store.set('aiFab', { x: r.left < 20 ? 0 : r.left / innerWidth, y: r.top / innerHeight }); }
+    else open(); };
+  f.addEventListener('pointerup', up); f.addEventListener('pointercancel', () => { d = null; f.classList.remove('drag'); });
+})();
 }

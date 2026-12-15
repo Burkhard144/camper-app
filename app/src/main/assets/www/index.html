@@ -139,14 +139,14 @@ button,input,a{font:inherit;color:inherit}
 <section id="card" class="panel glass" aria-label="Details"></section>
 
 <style>
-#bar{position:fixed;left:6px;right:6px;bottom:calc(var(--sb) + 8px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 58px repeat(2,minmax(0,1fr));gap:5px;padding:8px 6px;border-radius:26px;max-width:640px;margin:0 auto}
+#bar{position:fixed;left:6px;right:6px;bottom:calc(var(--sb) + 8px);z-index:6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 66px repeat(2,minmax(0,1fr));gap:6px;padding:8px 7px;border-radius:26px;max-width:640px;margin:0 auto}
 #bar .b3{height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--acc);font-size:11px;font-weight:800;position:relative;padding:0 1px;letter-spacing:-.1px}
 #bar .b3.on{color:#fff}
 #bar .navb{background:linear-gradient(180deg,var(--g1),var(--g2) 48%,var(--g3));color:#fff;box-shadow:0 4px 0 var(--edge),0 8px 16px rgba(21,93,166,.35),inset 0 2px 0 rgba(255,255,255,.55)}
 #bar .navb .ms{font-size:28px}
 #bar .navb:active{box-shadow:0 1px 0 var(--edge),0 3px 6px rgba(21,93,166,.3),inset 0 2px 0 rgba(255,255,255,.55)}
 #bar .b3 .lb{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:400px){#bar{gap:3px;padding:8px 5px;grid-template-columns:repeat(3,minmax(0,1fr)) 54px repeat(2,minmax(0,1fr))}#bar .b3{font-size:10.5px;letter-spacing:-.2px}}
+@media (max-width:400px){#bar{gap:3px;padding:8px 5px;grid-template-columns:repeat(2,minmax(0,1fr)) 62px repeat(2,minmax(0,1fr))}#bar .b3{font-size:11px;letter-spacing:-.1px}}
 #bar .nb{position:absolute;top:-5px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff7a1a;color:#fff;font-size:11.5px;font-weight:800;display:grid;place-items:center;box-shadow:0 2px 4px rgba(0,0,0,.25)}
 #toast{position:fixed;left:50%;bottom:calc(var(--sb) + 104px);transform:translateX(-50%);z-index:9;max-width:calc(100% - 40px);padding:10px 16px;border-radius:16px;background:rgba(15,43,74,.9);color:#fff;font-size:14px;font-weight:600;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
@@ -216,8 +216,7 @@ const MENUS=[
   {id:'plaetze',label:'Plätze',icon:'rv_hookup'},
   {id:'entdecken',label:'Entdecken',icon:'explore'},
   {id:'reise',label:'Reise',icon:'route'},
-  {id:'notfall',label:'Notfall',icon:'emergency'},
-  {id:'mehr',label:'Mehr',icon:'more_horiz'}];
+  {id:'notfall',label:'Notfall',icon:'emergency'}];
 // P = Punkte aus OpenStreetMap, R = Kartenebene (Bilder), T = Werkzeug
 const P='poi',R='raster',T='tool';
 // [Schlüssel, Name, Symbol, Farbe, Art, Overpass-Filter | Ebene | Aktion, ab Zoom, Zusatzfilter]
@@ -277,12 +276,6 @@ const GROUPS=[
  {m:'notfall',t:'Vorsorge',items:[
   ['nums','Notrufnummern aller Länder','call','#D32F2F',T],['breakdown','Pannen­dienste','car_crash','#E65100',T],
   ['profile','Notfall­profil','medical_information','#C62828',T],['qr','QR-Notfallkarte','qr_code_2','#37474F',T]]},
- {m:'mehr',t:'Assistent',items:[
-  ['ai','Assistent (kostenlos)','smart_toy','#155DA6',T]]},
- {m:'mehr',t:'Karte',items:[
-  ['mapsel','Karten­ansicht','layers','#1F7FDB',T,()=>mapPicker()]]},
- {m:'mehr',t:'Hilfe',items:[
-  ['diag','Verbindung prüfen','network_check','#1F7FDB',T,()=>diag()]]}
 ];
 const L={}, ORDER=[];
 GROUPS.forEach(g=>g.items.forEach(([k,label,icon,color,type,x,minZ,f])=>{
@@ -373,7 +366,9 @@ function mapPicker(){
   openCard(`<div class="chd"><span class="ic" style="background:#1F7FDB"><span class="ms">layers</span></span><h2>Kartenansicht<small>alle kostenlos, ohne Anmeldung</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
   <div class="body"><div class="mpk">${MAPS.map(([id,n,sub,ic])=>`<button class="b3${mapCfg.id===id?' on':''}" data-style="${id}"><span class="ms">${ic}</span><span><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`).join('')}</div>
   <div class="ckrow" style="margin-top:6px"><button class="ck${mapCfg.de?' on':''}" data-de aria-label="Namen auf Deutsch"><span class="ms">check</span></button><span class="tx">Länder, Orte und Gewässer auf Deutsch<br><span class="muted">aus: Namen wie vor Ort bzw. englisch</span></span></div>
-  ${mapCfg.id==='otm'?'<p class="muted">Die topografische Karte ist ein fertiges Bild – ihre Namen stehen in der Landessprache.</p>':''}</div>`);
+  ${mapCfg.id==='otm'?'<p class="muted">Die topografische Karte ist ein fertiges Bild – ihre Namen stehen in der Landessprache.</p>':''}
+  <div class="btns"><button class="b3 btn" data-diag><span class="ms">network_check</span>Verbindung prüfen</button></div>
+  <p class="ver">Camper App${VER?' · Version '+esc(VER):''} · Kartendaten © OpenStreetMap-Mitwirkende</p></div>`);
 }
 const map=window.maplibregl ? new maplibregl.Map({container:'map',style:styleSync(mapCfg.id==='sat'?'std':mapCfg.id),center:view.c,zoom:view.z,attributionControl:false,maxPitch:0}) : null;
 if (map && mapCfg.id==='sat') setTimeout(()=>setMapStyle('sat'),0);
@@ -617,7 +612,7 @@ function renderBar(){
   setHTML($('#bar'),MENUS.map((m,i)=>{
     const n=[...active].filter(k=>L[k].m===m.id).length;
     const col=m.id==='notfall'&&openMenu!==m.id?' style="color:#D32F2F"':'';
-    return (i===3?'<button class="b3 navb" data-navi aria-label="Navigation"><span class="ms">navigation</span><span class="lb">Navi</span></button>':'')+
+    return (i===2?'<button class="b3 navb" data-navi aria-label="Navigation"><span class="ms">navigation</span><span class="lb">Navi</span></button>':'')+
       `<button class="b3${openMenu===m.id?' on':''}" data-m="${m.id}"${col} aria-label="${m.label}"><span class="ms">${m.icon}</span><span class="lb">${m.label}</span>${n?`<span class="nb">${n}</span>`:''}</button>`;
   }).join(''));
 }
@@ -639,7 +634,7 @@ function renderHint(){
   let html='';
   if (loading.length) html=`<span class="ms spin">progress_activity</span>Lade ${esc(loading.map(k=>short(L[k])).join(', '))} …`;
   else if (zoom.length) html=`<span class="ms">zoom_in</span>Näher heranzoomen für ${esc(zoom.map(k=>short(L[k])).join(', '))}`;
-  else if (err.length) html=`<span class="ms">cloud_off</span><span>${esc(err.map(k=>short(L[k])).join(', '))}: Ortsdaten gerade nicht erreichbar. Neuer Versuch läuft. <small style="display:block;opacity:.75;font-weight:600">${esc(status._err||'')}</small></span>`;
+  else if (err.length) html=`<span class="ms">cloud_off</span><span>${esc(err.map(k=>short(L[k])).join(', '))}: Ortsdaten gerade nicht erreichbar. Neuer Versuch läuft. Prüfen: Ebenen-Knopf oben → „Verbindung prüfen“. <small style="display:block;opacity:.75;font-weight:600">${esc(status._err||'')}</small></span>`;
   else if (lite.length) html=`<span class="ms">info</span><span>${esc(lite.map(k=>short(L[k])).join(', '))}: Kurzinfos – Preise und Ausstattung folgen, sobald der Ortsdaten-Server antwortet.</span>`;
   else if (tapWx) html=`<span class="ms">touch_app</span>Tippe auf die Karte für das Wetter dort`;
   else if (pick) html=`<span class="ms">touch_app</span><span>${esc(pick.text)}</span>`;
@@ -725,6 +720,7 @@ $('#mapsBtn').addEventListener('click',()=>mapPicker());
 $('#card').addEventListener('click',e=>{
   const sb=e.target.closest('[data-style]'); if (sb){ const id=sb.dataset.style; if (id!==mapCfg.id) setMapStyle(id); mapPicker(); return; }
   if (e.target.closest('[data-de]')){ setMapStyle(mapCfg.id,!mapCfg.de); mapPicker(); return; }
+  if (e.target.closest('[data-diag]')){ diag(); return; }
   if (e.target.closest('[data-close]')){ closeCard(); return; }
   const a=e.target.closest('[data-act]'); if (!a || !cardPlace) return;
   const pl=cardPlace, act=a.dataset.act;

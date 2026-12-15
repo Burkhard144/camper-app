@@ -21,14 +21,15 @@ const seed = src => ({ groups: src.map(([n, items]) => ({ id: 'g' + (nid++), n, 
 let L = store.get('lists', null);
 if (!L || !L.pack) { L = { pack: seed(PACK), check: seed(CHECK), wish: { groups: [{ id: 'gw', n: 'Wunschliste', items: [] }] } }; store.set('lists', L); }
 const save = () => store.set('lists', L);
-const TABS = [['pack', 'Packliste', 'luggage'], ['check', 'Abfahrt', 'checklist'], ['wish', 'Wunschliste', 'favorite']];
+// jede Liste öffnet für sich (die Kacheln stehen schon unter „Reise“)
+const TITLE = { pack: 'Packliste', check: 'Abfahrts-Checkliste', wish: 'Wunschliste' };
 let tab = 'pack', edit = false;
 
 function render(reset) {
-  const keep = !reset && A.page.isOpen && A.$('#pgTitle').textContent === 'Listen' ? A.$('#pgBody').scrollTop : 0;
-  const body = A.page.open('Listen', '');
+  const keep = !reset && A.page.isOpen && A.$('#pgTitle').textContent === TITLE[tab] ? A.$('#pgBody').scrollTop : 0;
+  const body = A.page.open(TITLE[tab], '');
   const lst = L[tab], all = lst.groups.flatMap(g => g.items), done = all.filter(i => i.done).length;
-  const head = `<div class="seg">${TABS.map(([k, l, ic]) => `<button class="b3${tab === k ? ' on' : ''}" data-tab="${k}"><span class="ms">${ic}</span>${l}</button>`).join('')}</div>`;
+  const head = '';
   const prog = all.length ? `<div class="muted" style="margin-top:8px">${done} von ${all.length} erledigt</div><div class="prog"><i style="width:${Math.round(done / all.length * 100)}%"></i></div>` : '';
   const groups = lst.groups.map(g => `<div class="box">${lst.groups.length > 1 ? `<h3>${esc(g.n)}</h3>` : ''}
     ${g.items.map(i => `<div class="ckrow${i.done ? ' done' : ''}"><button class="ck${i.done ? ' on' : ''}" data-ck="${i.id}" aria-label="abhaken" aria-pressed="${i.done}"><span class="ms">check</span></button>
@@ -41,7 +42,6 @@ function render(reset) {
     <button class="b3 btn${edit ? ' on' : ''}" data-edit><span class="ms">edit</span>${edit ? 'Fertig' : 'Bearbeiten'}</button></div>
     ${tab === 'check' ? '<p class="muted">Tipp: Vor jeder Abfahrt einmal durchgehen und danach „Alle Haken entfernen“.</p>' : ''}`;
   body.onclick = e => {
-    const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; edit = false; render(true); return; }
     const c = e.target.closest('[data-ck]'); if (c) { const i = find(c.dataset.ck); if (i) { i.done = !i.done; save(); render(); } return; }
     const d = e.target.closest('[data-del]'); if (d) { lst.groups.forEach(g => g.items = g.items.filter(i => i.id !== d.dataset.del)); save(); render(); return; }
     const go = e.target.closest('[data-go]'); if (go) { const i = find(go.dataset.go); if (i) { A.page.close(); A.map.flyTo({ center: [i.lon, i.lat], zoom: 13 }); A.showPlace({ lat: i.lat, lon: i.lon, name: i.t, sub: 'Aus deiner Wunschliste' }); } return; }
