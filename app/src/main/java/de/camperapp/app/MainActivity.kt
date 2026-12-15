@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     // Kartenbilder dieser Dienste kommen ohne Freigabe (CORS): die App lädt sie selbst und gibt sie weiter
-    private val proxyHosts = setOf("tilecache.rainviewer.com", "tile.waymarkedtrails.org")
+    private val proxyHosts = setOf("tilecache.rainviewer.com", "tile.waymarkedtrails.org", "api.brightsky.dev")
     // Ortsdaten-Server (Overpass): Anfragen stellt Android selbst, per POST mit Kennung und Referer
     private val overpassHosts = setOf("overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems", "overpass.openstreetmap.fr")
     private val aiHosts = setOf("api.anthropic.com", "generativelanguage.googleapis.com")

@@ -14,6 +14,9 @@ Ebene auf der Karte ein oder aus, beliebig kombinierbar.
   Reisetagebuch, Assistent
 - Karte: Kartenansicht mit 6 freien Karten (OpenFreeMap Standard/Hell/Schlicht/Nacht, OpenTopoMap, Sentinel-2),
   Namen auf Deutsch, Preis-Abzeichen an Übernachtungsplätzen, Fadenkreuz, Liste „In der Nähe“, Punkt per langem Drücken
+- Wetter (unter Reise): 16 Tage, 48 Stunden, Regen der nächsten 2 Stunden, Hinweise fürs Wohnmobil,
+  DWD-Warnungen (Bright Sky), Luft und Pollen – Open-Meteo, alles ohne Schlüssel
+- Fenster mit Anfasser: halb / ganz offen, nach unten wischen verkleinert und schließt, Kategorien rasten ein
 - Grundsatz: alles kostenlos und ohne Anmeldung (Mindestkonfiguration), Aufrüsten freiwillig.
   Der Assistent antwortet ohne Schlüssel aus den App-Daten und gibt andere Fragen an die kostenlose
   KI-App weiter (Teilen-Menü). Ein eigener Claude-/Gemini-Schlüssel ist nur eine Option.
