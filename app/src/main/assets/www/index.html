@@ -74,7 +74,10 @@ button,input,a{font:inherit;color:inherit}
 .panel.half{max-height:min(50vh,460px)}
 .panel.full{max-height:none;height:calc(100vh - var(--st) - var(--sb) - 112px)}
 #sheet .body{scroll-snap-type:y mandatory;scroll-padding-top:0}
-#sheet .grp{scroll-snap-align:start;scroll-snap-stop:always;padding:1px 0 2px}
+#sheet .grp{scroll-snap-align:start;scroll-snap-stop:always;padding:1px 0 24px}
+#sheet .grp h3{margin-top:6px}
+/* Schatten der Kacheln bleiben in ihrer Kategorie; unten blendet die nächste Kategorie weich aus */
+#sheet .body{-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0),#000 8px,#000 calc(100% - 34px),rgba(0,0,0,.15));mask-image:linear-gradient(180deg,rgba(0,0,0,0),#000 8px,#000 calc(100% - 34px),rgba(0,0,0,.15))}
 .panel header{display:flex;align-items:center;gap:10px;padding:12px 10px 6px 16px}
 .panel h2{margin:0;font-size:21px;line-height:1.15;font-weight:800;flex:1;color:var(--deep)}
 .panel .cl{width:42px;height:42px;display:grid;place-items:center;color:var(--acc);border-radius:14px;flex:none}
