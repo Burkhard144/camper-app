@@ -5609,6 +5609,14 @@ if (EDITION==='freunde' && !S.vehSetDone) setTimeout(()=>{ $('#vehFirst').hidden
     const wait = () => { if (pos || Date.now() - t0 > 8000) go(); else setTimeout(wait, 300); };
     if (map.loaded()) wait(); else map.once('load', wait);
   }
+  // Quellenangabe der Karte beim Fahren über die untere Navi-Leiste setzen (sonst verdeckt sie Ankunft/Dauer/Distanz)
+  const attrPos = () => {
+    const a = document.querySelector('.maplibregl-ctrl-bottom-right'), nb = document.getElementById('navBottom'); if (!a) return;
+    if (document.body.classList.contains('navmode') && nb && nb.getBoundingClientRect().height) a.style.bottom = Math.max(0, Math.round(innerHeight - nb.getBoundingClientRect().top + 6)) + 'px';
+    else a.style.bottom = '';
+  };
+  new MutationObserver(() => { attrPos(); setTimeout(attrPos, 350); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', attrPos);
   // Länder-, Orts- und Gewässernamen auf Deutsch – wie auf der Camper-Karte (dort unter „Kartenansicht“ abschaltbar)
   const DE_NAME = ['coalesce', ['get', 'name:de'], ['get', 'name_de'], ['get', 'name:latin'], ['get', 'name']];
   const deNames = () => {
