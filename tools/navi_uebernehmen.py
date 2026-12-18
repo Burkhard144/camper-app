@@ -9,7 +9,7 @@ Kopiert www/index.html und www/config.js nach app/src/main/assets/www/navi/ und 
   - Farben: Blau statt Grün
   - Name „Camper App“
   - Anbindung: Ziel von der Camper-Karte übernehmen, Kachel „Camper-Karte“ im Menü, Android-Zurück-Taste
-  - einzelne Neuerungen aus der WoMo Navi (tools/navi_extras.json): kompaktere Verkehrsmeldung, mehr Sprachbefehle zur Ankunft
+  - einzelne Neuerungen aus der WoMo Navi (tools/navi_extras.json) – derzeit leer, weil die Reise-Navi sie seit 1.1.9/1.1.10 selbst enthält
   - ohne Fadenkreuz; schneller: „Unterwegs finden“ fragt Overpass gebündelt, doppelter Server (kumi = private.coffee) entfällt
 Jede Änderung wird geprüft; passt eine Stelle nicht mehr (weil sich die Reise-Navi geändert hat), bricht das Skript ab.
 Später erneut ausführen, um Verbesserungen aus der Reise-Navi zu übertragen.
