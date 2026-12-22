@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#4DB0FA">
 <!-- Kartenprogramm und Schriften liegen in der App (vendor/), nichts wird von fremden Servern nachgeladen -->
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="stylesheet" href="vendor/fonts/fonts.css?v=symbole3">
 <style>
 :root{--g1:#9AD4FF;--g2:#4DB0FA;--g3:#2490EC;--edge:#1A6FC2;--acc:#1F7FDB;--deep:#155DA6;--ink:#0f2b4a;--sub:#4a6584;--glass:rgba(255,255,255,.66);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -59,7 +59,7 @@ button,input,a{font:inherit;color:inherit}
 #hint .spin{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
-<div id="top">
+<div id="top" class="sin">
   <div id="sbar" class="glass"><span class="ms">search</span><input id="q" type="search" placeholder="Ort oder Adresse suchen" autocomplete="off" enterkeyhint="search" aria-label="Ort suchen"><button id="mapsBtn" class="b3" aria-label="Kartenansicht wählen"><span class="ms">layers</span></button><button id="loc" class="b3" aria-label="Mein Standort"><span class="ms">my_location</span></button></div>
   <div id="results" class="glass" hidden></div>
   <div id="chips"></div>
@@ -109,6 +109,16 @@ button,input,a{font:inherit;color:inherit}
 .mpk .b3 .ms{font-size:26px;flex:none}
 .mpk b{display:block;font-size:15px}
 .mpk small{display:block;font-size:12.5px;opacity:.85;font-weight:600}
+.mpk h4{margin:6px 2px 0;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--sub)}
+#mapyLogo{position:fixed;left:10px;bottom:calc(var(--sb) + 124px);z-index:2;opacity:.92}
+#mapyLogo img{height:22px;width:auto;display:block}
+.tkp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 2px}
+.tkp .b3{display:flex;flex-direction:column;align-items:center;padding:8px 4px;color:var(--deep)}
+.tkp .b3.on{color:#fff}
+.tkp small{font-size:12px;font-weight:700;opacity:.9}
+.tkp b{font-size:20px;line-height:1.15}
+.cf .cfp{min-width:64px;font-size:19px;font-weight:800;text-align:center;flex:none}
+.cf .km{color:var(--sub);font-weight:700;font-size:13px;white-space:nowrap;flex:none}
 .chd{display:flex;align-items:center;gap:12px;padding:14px 10px 4px 14px}
 .chd .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.16)}
 .chd h2{font-size:19px}
@@ -211,6 +221,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let toastT;
 function toast(t,ms=2600){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),ms);}
 
+// ---------- Eigene Zugangsschlüssel (freiwillig) ----------
+// Die Camper App kommt ohne Schlüssel aus. Wer möchte, trägt eigene kostenlose Schlüssel ein (Kartenansicht → „Eigene Schlüssel“, schluessel.js):
+// MapTiler und Tankerkönig liegen bei den Navi-Einstellungen (localStorage „navSettings“) und gelten auch im Navi-Teil,
+// Mapy.com und Mapillary nur für die Karte („camper.keys“). In der App selbst steckt kein Schlüssel.
+const KEYS=(()=>{ const out={};
+  try{ const n=JSON.parse(localStorage.getItem('navSettings')||'{}')||{}; ['mtKey','tkKey','myKey'].forEach(k=>{ if (n[k]) out[k]=String(n[k]).trim(); }); }catch(e){}
+  try{ const c=JSON.parse(localStorage.getItem('camper.keys')||'{}')||{}; ['myKey','mlKey'].forEach(k=>{ if (c[k]) out[k]=String(c[k]).trim(); }); }catch(e){}
+  return out; })();
+
 // ---------- Menüs und Ebenen ----------
 const MENUS=[
   {id:'plaetze',label:'Plätze',icon:'rv_hookup'},
@@ -238,6 +257,7 @@ const GROUPS=[
   ['museum','Museen','museum','#6A1B9A',P,['["tourism"="museum"]'],9],
   ['castle','Burgen & Schlösser','castle','#5D4037',P,['["historic"="castle"]'],9],
   ['zoo','Zoos & Tierparks','cruelty_free','#EF6C00',P,['["tourism"="zoo"]','["tourism"="aquarium"]'],8],
+  ['wikinear','Wikipedia in der Nähe','travel_explore','#155DA6',T],
   ['pool','Bäder & Thermen','pool','#0097A7',P,['["leisure"="water_park"]','["amenity"="public_bath"]','["leisure"="sports_centre"]["sport"="swimming"]'],9]]},
  {m:'entdecken',t:'Natur & Wasser',items:[
   ['lake','Badeseen & Badestellen','beach_access','#039BE5',P,['["leisure"="bathing_place"]','["leisure"="swimming_area"]'],9],
@@ -245,16 +265,21 @@ const GROUPS=[
   ['fish','Angelplätze','phishing','#1E88E5',P,['["leisure"="fishing"]'],10],
   ['bike','Radwege','directions_bike','#5E35B1',R,'cycling'],
   ['hike','Wanderwege','hiking','#8D6E63',R,'hiking']]},
+ {m:'entdecken',t:'Für dein Fahrzeug',items:[
+  // Abfrage hängt vom aktiven Fahrzeug ab (siehe limQ unten)
+  ['limits','Höhen & Gewichte','height','#D32F2F',P,['["maxheight"]'],12],
+  ['cheapfuel','Günstig tanken','savings','#E65100',T],
+  ...(KEYS.mlKey?[['mly','Straßenansicht-Fotos','streetview','#2490EC',R,'mapillary']]:[])]},
  {m:'entdecken',t:'Versorgung',items:[
   ['food','Restaurants & Cafés','restaurant','#D81B60',P,['["amenity"~"^(restaurant|cafe)$"]'],13],
   ['shop','Einkaufen','shopping_cart','#7B1FA2',P,['["shop"~"^(supermarket|convenience)$"]'],11],
-  ['fuel','Tankstellen','local_gas_station','#E65100',P,['["amenity"="fuel"]'],10],
+  ['fuel',KEYS.tkKey?'Tankstellen mit Preisen':'Tankstellen','local_gas_station','#E65100',P,['["amenity"="fuel"]'],10],
   ['lpg','LPG-Tankstellen','propane_tank','#BF360C',P,['["fuel:lpg"="yes"]'],7],
   ['gas','Gasflaschen-Tausch','propane','#FF7043',P,['["shop"="gas"]'],8],
   ['repair','Werkstätten','car_repair','#37474F',P,['["shop"~"^(car_repair|caravan)$"]'],10],
   ['ev','Ladestationen','ev_station','#F57F17',P,['["amenity"="charging_station"]'],11],
   ['water','Frischwasser','water_drop','#0277BD',P,['["amenity"="water_point"]','["amenity"="drinking_water"]'],11],
-  ['dump','Entsorgung','plumbing','#6B4F2A',P,['["amenity"="sanitary_dump_station"]'],8],
+  ['dump','Entsorgung','toilet','#6B4F2A',P,['["amenity"="sanitary_dump_station"]'],8],
   ['wc','Toiletten','wc','#5C6BC0',P,['["amenity"="toilets"]'],12]]},
  {m:'reise',t:'Planen',items:[
   ['route','Navigation','navigation','#1F7FDB',T],['veh','Fahrzeug­profile','airport_shuttle','#155DA6',T],
@@ -269,6 +294,8 @@ const GROUPS=[
  {m:'reise',t:'Rechner & Erinnerungen',items:[
   ['tuev','TÜV & Wartung','build','#455A64',T],['fine','Bußgeld­rechner','gavel','#6A1B9A',T],
   ['toll','Maut & Vignetten','toll','#E65100',T],['solar','Solar & Batterie','solar_power','#F59E0B',T]]},
+ {m:'reise',t:'Daten',items:[
+  ['backup','Sicherung','cloud_upload','#155DA6',T]]},
  {m:'notfall',t:'In der Nähe',items:[
   ['hosp','Krankenhäuser','local_hospital','#D32F2F',P,['["amenity"="hospital"]'],8],
   ['pharm','Apotheken','local_pharmacy','#E53935',P,['["amenity"="pharmacy"]'],11],
@@ -284,6 +311,12 @@ GROUPS.forEach(g=>g.items.forEach(([k,label,icon,color,type,x,minZ,f])=>{
   L[k]=d;
 }));
 const short=d=>d.label.replace(/­/g,'');
+// Durchfahrtshöhen und Gewichtsgrenzen, die fürs aktive Fahrzeug zu niedrig (rot) oder knapp (orange) sind.
+// Overpass lädt nur Werte bis knapp über den Fahrzeugmaßen (und Angaben in Fuß wie in England), den Rest prüft limitOf().
+Object.defineProperty(L.limits,'q',{get(){ const {h,w}=vehHW();
+  const ir=n=>n<=9?`[0-${n}]`:`([0-9]|1[0-${Math.min(9,n-10)}])`;
+  return [`["maxheight"~"^(${ir(Math.floor(h+0.3))}([.,][0-9]*)? ?m?|.*'.*)$"]`,`["maxweight"~"^(${ir(Math.floor(w+0.5))}([.,][0-9]*)? ?t?|[0-9]+ ?kg)$"]`]; }});
+L.limits.f=t=>limitOf(t).lv>0;
 
 // Preis aus den OSM-Angaben (aus der Reise-Navi übernommen)
 function priceEUR(t){
@@ -317,6 +350,31 @@ const MAPS=[
   ['dark','Nacht','OpenFreeMap · dunkel, blendet abends nicht','dark_mode'],
   ['otm','Topografisch','OpenTopoMap · Höhenlinien und Relief, gut für Berge','landscape'],
   ['sat','Satellit + Straßen','Sentinel-2-Luftbild · beim starken Heranzoomen unscharf','satellite_alt']];
+// zusätzliche Karten mit eigenem Schlüssel – MapTiler (Vektorkarten) und Mapy.com (Rasterkarten)
+const MTU=id=>`https://api.maptiler.com/maps/${id}/style.json?key=${encodeURIComponent(KEYS.mtKey||'')}`;
+if (KEYS.mtKey) MAPS.push(
+  ['mt-streets','MapTiler Straßenkarte','MapTiler · Straßen, Orte und Gebäude, sehr genau','signpost',MTU('streets-v2')],
+  ['mt-outdoor','MapTiler Outdoor','MapTiler · Wander- und Radwege, Höhenlinien','hiking',MTU('outdoor-v4')],
+  ['mt-topo','MapTiler Topografisch','MapTiler · Landkarte mit Relief','terrain',MTU('topo-v4')],
+  ['mt-osm','MapTiler OpenStreetMap','MapTiler · wie die klassische OSM-Karte','public',MTU('openstreetmap')],
+  ['mt-sat','MapTiler Satellit','MapTiler · scharfes Luftbild ohne Beschriftung','satellite',MTU('satellite')],
+  ['mt-hybrid','MapTiler Hybrid','MapTiler · Luftbild mit Straßen und Namen','satellite_alt',MTU('hybrid')]);
+if (KEYS.myKey) MAPS.push(
+  ['mapy-basic','Mapy.com','Mapy.com · wie in der Mapy-App','map','basic'],
+  ['mapy-outdoor','Mapy.com Tourist','Mapy.com · Wander- und Radwege, Höhenlinien','directions_walk','outdoor'],
+  ['mapy-hybrid','Mapy.com Luftbild','Mapy.com · Luftbild mit Namen und Grenzen','satellite_alt','hybrid'],
+  ['mapy-winter','Mapy.com Winter','Mapy.com · Loipen, Pisten und Winterwege','ac_unit','winter']);
+const DARKMAPS=new Set(['dark','sat','mt-sat','mt-hybrid','mapy-hybrid']);
+function mapyStyle(set){
+  const key=encodeURIComponent(KEYS.myKey||''), base=set==='hybrid'?'aerial':set;
+  // Basis- und Tourist-Karte gibt es scharf für hochauflösende Bildschirme (256@2x), die anderen nur in 256
+  const src=(ms,size)=>({type:'raster',tileSize:256,maxzoom:19,tiles:[`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${key}`]});
+  const st={version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources:{mapy:Object.assign(src(base,base==='basic'||base==='outdoor'?'256@2x':'256'),{attribution:'<a href="https://api.mapy.com/copyright" target="_blank">© Seznam.cz a.s. a další</a> · © OpenStreetMap'})},
+    layers:[{id:'mapy-bg',type:'background',paint:{'background-color':base==='aerial'?'#1d2a22':'#f2efe9'}},{id:'mapy',type:'raster',source:'mapy'}]};
+  if (set==='hybrid'){ st.sources.names=src('names-overlay','256'); st.layers.push({id:'mapy-names',type:'raster',source:'names'}); }
+  return st;
+}
 let mapCfg=Object.assign({id:'std',de:true},store.get('mapStyle',{}));
 if (!MAPS.some(m=>m[0]===mapCfg.id)) mapCfg.id='std';
 const EOX_YEAR=2024;
@@ -342,7 +400,10 @@ function otmStyle(){
       attribution:'Karte: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA) · Daten: © OpenStreetMap-Mitwirkende, SRTM'}},
     layers:[{id:'r-bg',type:'background',paint:{'background-color':'#f2efe9'}},{id:'r-base',type:'raster',source:'base'}]};
 }
-function styleSync(id){ return id==='otm'?otmStyle():OFM+(['bright','positron','dark'].includes(id)?id:'liberty'); }
+function styleSync(id){
+  const m=MAPS.find(x=>x[0]===id);
+  if (m&&m[4]) return id.startsWith('mapy-')?mapyStyle(m[4]):m[4];
+  return id==='otm'?otmStyle():OFM+(['bright','positron','dark'].includes(id)?id:'liberty'); }
 // Ortsnamen, Länder, Gewässer auf Deutsch (sonst zeigt die Karte Englisch bzw. zweisprachig)
 const DE_NAME=['coalesce',['get','name:de'],['get','name_de'],['get','name:latin'],['get','name']];
 const OWN_LAYERS=new Set(['poi','my','diaryNr']);
@@ -363,18 +424,27 @@ async function setMapStyle(id,de){
   map.setStyle(st,{diff:false});
 }
 function mapPicker(){
-  openCard(`<div class="chd"><span class="ic" style="background:#1F7FDB"><span class="ms">layers</span></span><h2>Kartenansicht<small>alle kostenlos, ohne Anmeldung</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
-  <div class="body"><div class="mpk">${MAPS.map(([id,n,sub,ic])=>`<button class="b3${mapCfg.id===id?' on':''}" data-style="${id}"><span class="ms">${ic}</span><span><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`).join('')}</div>
+  openCard(`<div class="chd"><span class="ic" style="background:#1F7FDB"><span class="ms">layers</span></span><h2>Kartenansicht<small>${KEYS.mtKey||KEYS.myKey?'frei und mit deinen Schlüsseln':'alle kostenlos, ohne Anmeldung'}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
+  <div class="body"><div class="mpk">${[['','Frei, ohne Schlüssel'],['mt-','MapTiler'],['mapy-','Mapy.com']].map(([pre,head])=>{
+    const ms=MAPS.filter(([id])=>pre?id.startsWith(pre):!/^(mt|mapy)-/.test(id)); if (!ms.length) return '';
+    return (KEYS.mtKey||KEYS.myKey?`<h4>${head}</h4>`:'')+ms.map(([id,n,sub,ic])=>`<button class="b3${mapCfg.id===id?' on':''}" data-style="${id}"><span class="ms">${ic}</span><span><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`).join(''); }).join('')}</div>
+  ${KEYS.mtKey&&KEYS.myKey?'':`<p class="muted">${!KEYS.mtKey&&!KEYS.myKey?'MapTiler- und Mapy.com-Karten':!KEYS.mtKey?'MapTiler-Karten':'Mapy.com-Karten'} erscheinen hier mit einem eigenen kostenlosen Schlüssel – freiwillig, die Karten oben reichen völlig.</p>`}
   <div class="ckrow" style="margin-top:6px"><button class="ck${mapCfg.de?' on':''}" data-de aria-label="Namen auf Deutsch"><span class="ms">check</span></button><span class="tx">Länder, Orte und Gewässer auf Deutsch<br><span class="muted">aus: Namen wie vor Ort bzw. englisch</span></span></div>
-  ${mapCfg.id==='otm'?'<p class="muted">Die topografische Karte ist ein fertiges Bild – ihre Namen stehen in der Landessprache.</p>':''}
-  <div class="btns"><button class="b3 btn" data-diag><span class="ms">network_check</span>Verbindung prüfen</button><button class="b3 btn" data-legal><span class="ms">policy</span>Datenschutz &amp; Quellen</button></div>
+  ${mapCfg.id==='otm'||mapCfg.id.startsWith('mapy-')?`<p class="muted">${mapCfg.id==='otm'?'Die topografische Karte ist':'Die Mapy.com-Karten sind'} ein fertiges Bild – ihre Namen stehen in der Landessprache.</p>`:''}
+  <div class="btns"><button class="b3 btn" data-keys><span class="ms">key</span>Eigene Schlüssel</button><button class="b3 btn" data-fltreset><span class="ms">restart_alt</span>Knöpfe zurücksetzen</button><button class="b3 btn" data-diag><span class="ms">network_check</span>Verbindung prüfen</button><button class="b3 btn" data-legal><span class="ms">policy</span>Datenschutz &amp; Quellen</button></div>
   <p class="ver">Camper App${VER?' · Version '+esc(VER):''} · Kartendaten © OpenStreetMap-Mitwirkende</p></div>`);
 }
-const map=window.maplibregl ? new maplibregl.Map({container:'map',style:styleSync(mapCfg.id==='sat'?'std':mapCfg.id),center:view.c,zoom:view.z,attributionControl:false,maxPitch:0}) : null;
+const map=window.maplibregl ? new maplibregl.Map({container:'map',style:styleSync(mapCfg.id==='sat'?'std':mapCfg.id),center:view.c,zoom:view.z,bearing:view.b||0,attributionControl:false,maxPitch:0}) : null;
 if (map && mapCfg.id==='sat') setTimeout(()=>setMapStyle('sat'),0);
 if (map){
   map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-left');
-  map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
+  // Quellenangabe (MapTiler, Mapy, OpenStreetMap …) nur kurz zeigen, dann wieder zum „i“ zusammenklappen –
+  // beim Start und nach Tipp auf das „i“ (ganz abschalten erlauben die Kartendienste nicht)
+  { const at=map.getContainer().querySelector('.maplibregl-ctrl-attrib'); let foldT=0;
+    if (at) new MutationObserver(()=>{ if (!at.classList.contains('maplibregl-compact-show')) return; clearTimeout(foldT);
+      foldT=setTimeout(()=>at.classList.remove('maplibregl-compact-show'),5000); }).observe(at,{attributes:true,attributeFilter:['class']}); }
+  // Drehen erlaubt (zwei Finger drehen; Kompass-Knopf richtet wieder nach Norden aus) – nur Kippen bleibt aus
+  map.touchPitch.disable();
 }
 const EMPTY={type:'FeatureCollection',features:[]};
 
@@ -589,11 +659,149 @@ async function loadLayers(ks){
   }
   draw(); ui();
 }
+// ---------- Günstig tanken – Tankstellen im Umkreis, nach Preis oder Entfernung ----------
+let cfRad=store.get('cfRad',10), cfSort=store.get('cfSort','price'), cfLast={key:'',t:0,list:[]};
+tools.cheapfuel=async()=>{
+  const body=pageOpen('Günstig tanken','<p class="muted">Suche deinen Standort …</p>');
+  if (!KEYS.tkKey){ body.innerHTML='<div class="box"><h3>Spritpreise mit eigenem Schlüssel</h3><p>Die aktuellen Preise aller Tankstellen in Deutschland kommen von Tankerkönig. Dafür brauchst du einen eigenen, kostenlosen Schlüssel – das ist freiwillig. Ohne Schlüssel zeigt die Ebene „Tankstellen“ unter Versorgung die Tankstellen ohne Preise.</p><div class="btns"><button class="b3 btn on" data-keysopen><span class="ms">key</span>Schlüssel eintragen</button></div></div>';
+    body.onclick=e=>{ if (e.target.closest('[data-keysopen]')&&tools.keys){ pageClose(); tools.keys('tkKey'); } }; return; }
+  let ref=me, refName='bei dir';
+  if (!ref){ try{ ref=await Promise.race([locate(false),sleep(7000).then(()=>null)]); }catch(e){ ref=null; } }
+  if (!ref){ const c=map.getCenter(); ref=[c.lng,c.lat]; refName='um die Kartenmitte'; }
+  const render=async force=>{
+    if (!inDE(ref[0],ref[1])){ body.innerHTML='<div class="box"><h3>Nur in Deutschland</h3><p>Tankerkönig kennt nur Tankstellen in Deutschland.</p></div>'; return; }
+    const key=ref[1].toFixed(3)+','+ref[0].toFixed(3)+','+cfRad;
+    if (force||cfLast.key!==key||Date.now()-cfLast.t>5*60000){
+      body.innerHTML='<p class="muted">Frage die Spritpreise ab …</p>';
+      try{ const r=await fetch(`https://creativecommons.tankerkoenig.de/json/list.php?lat=${ref[1].toFixed(5)}&lng=${ref[0].toFixed(5)}&rad=${cfRad}&sort=dist&type=all&apikey=${encodeURIComponent(KEYS.tkKey)}`);
+        const j=await r.json(); if (!j.ok) throw new Error(j.message||('Fehler '+r.status));
+        const t=Date.now(), list=(j.stations||[]).filter(s=>s&&s.id&&s.lat&&s.lng); list.forEach(s=>{ s.at=t; TKS.set(s.id,s); });
+        cfLast={key,t,list}; draw();
+      }catch(e){ body.innerHTML=`<div class="box"><h3>Spritpreise gerade nicht abrufbar</h3><p class="muted">${esc(e.message||'keine Verbindung')}</p></div>`; return; }
+    }
+    const all=cfLast.list.map(s=>({s,d:km(ref,[s.lng,s.lat]),v:s[tkFuel]>0?s[tkFuel]:null}));
+    const open=all.filter(x=>x.s.isOpen&&x.v), closed=all.filter(x=>!(x.s.isOpen&&x.v));
+    open.sort(cfSort==='price'?(a,b)=>a.v-b.v||a.d-b.d:(a,b)=>a.d-b.d); closed.sort((a,b)=>a.d-b.d);
+    const min=open.length?Math.min(...open.map(x=>x.v)):0;
+    body.innerHTML=`<div class="seg">${Object.keys(TKF).map(f=>`<button class="b3${f===tkFuel?' on':''}" data-cff="${f}">${TKF[f]}</button>`).join('')}</div>
+      <div class="seg" style="margin-top:8px">${[5,10,25].map(r=>`<button class="b3${r===cfRad?' on':''}" data-cfr="${r}">${r} km</button>`).join('')}<button class="b3" data-cfs><span class="ms">swap_vert</span>${cfSort==='price'?'nach Preis':'nach Entfernung'}</button></div>
+      <p class="muted" style="margin:8px 2px">${open.length} geöffnet${closed.length?`, ${closed.length} geschlossen`:''} · ${cfRad} km ${esc(refName)} · Stand ${new Date(cfLast.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr</p>
+      <div class="box">${open.concat(closed).map(({s,d,v})=>{ const txt=!s.isOpen?'zu':v==null?'–':tkPrice(v), col=!s.isOpen||v==null?'#90A4AE':v<=min+0.0205?'#1F7FDB':v>=min+0.0795?'#E65100':'#155DA6';
+        return `<div class="nrow cf" data-cfid="${esc(s.id)}"><span class="cfp" style="color:${col}">${txt}</span><div class="tx"><b>${esc(s.brand||s.name||'Tankstelle')}</b><span class="muted">${esc([[s.street,s.houseNumber].filter(Boolean).join(' '),s.place].filter(Boolean).join(', '))}</span></div><span class="km">${d<10?d.toFixed(1).replace('.',','):Math.round(d)} km</span></div>`; }).join('')||'<p class="muted">Keine Tankstellen im Umkreis.</p>'}</div>
+      <p class="muted">Preise in Euro von Tankerkönig (Markttransparenzstelle für Kraftstoffe). Blau = günstig, orange = deutlich teurer. Antippen zeigt die Tankstelle auf der Karte.</p>`;
+  };
+  await render();
+  body.onclick=async e=>{
+    const f=e.target.closest('[data-cff]'); if (f){ tkFuel=f.dataset.cff; store.set('tkFuel',tkFuel); draw(); await render(); return; }
+    const r=e.target.closest('[data-cfr]'); if (r){ cfRad=+r.dataset.cfr; store.set('cfRad',cfRad); await render(); return; }
+    if (e.target.closest('[data-cfs]')){ cfSort=cfSort==='price'?'dist':'price'; store.set('cfSort',cfSort); await render(); return; }
+    const row=e.target.closest('[data-cfid]'); if (row){ const s=TKS.get(row.dataset.cfid); if (!s) return; pageClose();
+      if (!active.has('fuel')) toggle('fuel');
+      map.flyTo({center:[s.lng,s.lat],zoom:Math.max(map.getZoom(),15)});
+      const it=tkItem(s); setTimeout(()=>showPoi(it.u),500); }
+  };
+};
+
+// ---------- Höhen und Gewichte ----------
+function vehHW(){ const v=window.App&&App.vehicle?App.vehicle():null; return {h:+(v&&v.height)||3.1, w:+(v&&v.weight)||4.1, name:(v&&v.name)||'Fahrzeug'}; }
+function parseLen(v){ v=String(v||'').trim().replace(',','.');
+  let m=v.match(/^(\d+)\s*['’]\s*(?:(\d+(?:\.\d+)?)\s*(?:"|”|'')?)?$/); if (m) return (+m[1])*0.3048+(+(m[2]||0))*0.0254;   // Fuß und Zoll (England)
+  m=v.match(/^(\d+(?:\.\d+)?)\s*m?$/); return m?+m[1]:NaN; }
+function parseWt(v){ v=String(v||'').trim().replace(',','.');
+  let m=v.match(/^(\d+(?:\.\d+)?)\s*t?$/); if (m) return +m[1];
+  m=v.match(/^(\d+(?:\.\d+)?)\s*kg$/); return m?m[1]/1000:NaN; }
+const n1=v=>(Math.round(v*100)%10===0?v.toFixed(1):v.toFixed(2)).replace('.',',');   // 3 → 3,0 · 3.1 → 3,1 · 3.505 → 3,51
+// lv: 0 = passt, 1 = knapp (unter 30 cm bzw. 0,5 t Luft), 2 = passt nicht
+function limitOf(t){ const {h,w}=vehHW(), H=parseLen(t.maxheight), W=parseWt(t.maxweight);
+  const hl=H>0?(H<h?2:H<h+0.3?1:0):0, wl=W>0?(W<w?2:W<w+0.5?1:0):0;
+  return {H,W,h,w,hl,wl,lv:Math.max(hl,wl)}; }
+
+// ---------- Spritpreise an den Tankstellen (Tankerkönig / MTS-K, nur Deutschland) ----------
+const TKF={diesel:'Diesel',e5:'Super E5',e10:'Super E10'};
+let tkFuel=store.get('tkFuel','diesel'); if (!TKF[tkFuel]) tkFuel='diesel';
+const TKS=new Map(), TKU=new Map();     // Tankstellen nach Tankerkönig-ID · eigene Orte für Tankstellen, die in OpenStreetMap fehlen
+let tkReq=[], tkBusy=false, tkLast=0, tkTimer=0, tkErrShown=false, tkExtra=[];
+const TK_FRESH=30*60000;
+const inDE=(lon,lat)=>lon>5.8&&lon<15.1&&lat>47.2&&lat<55.1;
+function tkSoon(ms=400){ clearTimeout(tkTimer); tkTimer=setTimeout(tkLoad,ms); }
+async function tkLoad(){
+  if (!KEYS.tkKey||!map||!active.has('fuel')||map.getZoom()<L.fuel.minZ||tkBusy) return;
+  const c=map.getCenter(); if (!inDE(c.lng,c.lat)) return;
+  const b=map.getBounds(), need=Math.max(km([c.lng,c.lat],[b.getEast(),b.getNorth()]),km([c.lng,c.lat],[b.getWest(),b.getSouth()]));
+  const rad=Math.max(3,Math.min(25,Math.ceil(need*1.1))), now=Date.now();
+  tkReq=tkReq.filter(r=>now-r.t<5*60000);
+  // Ausschnitt schon von einer Abfrage der letzten 5 Minuten abgedeckt: nichts neu laden
+  if (tkReq.some(r=>km(r.c,[c.lng,c.lat])+Math.min(need,25)<=r.rad)) return;
+  // Tankerkönig schonen: höchstens alle 20 Sekunden eine Abfrage
+  if (now-tkLast<20000){ tkSoon(20050-(now-tkLast)); return; }
+  tkBusy=true; tkLast=now;
+  try{
+    const r=await fetch(`https://creativecommons.tankerkoenig.de/json/list.php?lat=${c.lat.toFixed(5)}&lng=${c.lng.toFixed(5)}&rad=${rad}&sort=dist&type=all&apikey=${encodeURIComponent(KEYS.tkKey)}`);
+    const j=await r.json();
+    if (!j.ok) throw new Error(j.message||('Fehler '+r.status));
+    const t=Date.now();
+    (j.stations||[]).forEach(s=>{ if (s&&s.id&&s.lat&&s.lng){ s.at=t; TKS.set(s.id,s); } });
+    for (const [id,s] of TKS) if (t-s.at>2*3600000){ TKS.delete(id); const it=TKU.get(id); if (it){ BYU.delete(it.u); TKU.delete(id); } }
+    tkReq.push({c:[c.lng,c.lat],rad,t}); tkErrShown=false; draw();
+  }catch(e){ if (!tkErrShown){ tkErrShown=true; toast('Spritpreise gerade nicht abrufbar: '+(e.message||'keine Verbindung'),4000); } }
+  finally{ tkBusy=false; }
+}
+const tkPrice=v=>(+v).toFixed(3).replace('.',',');
+const tkFresh=s=>!!s&&Date.now()-s.at<TK_FRESH;
+// Tankerkönig-Tankstellen den Tankstellen aus OpenStreetMap zuordnen (nächste innerhalb von 150 m)
+function tkMatch(items){
+  const fresh=[...TKS.values()].filter(tkFresh), used=new Set();
+  for (const it of items){
+    let best=null, bd=0.15;
+    for (const s of fresh){ if (Math.abs(s.lat-it.lat)>0.002||Math.abs(s.lng-it.lon)>0.003) continue;
+      const d=km([it.lon,it.lat],[s.lng,s.lat]); if (d<bd&&!used.has(s.id)){ bd=d; best=s; } }
+    it.tkId=best?best.id:null; if (best) used.add(best.id);
+  }
+  return {fresh,used};
+}
+function tkItem(s){
+  let it=TKU.get(s.id);
+  if (!it){ const t={amenity:'fuel',name:s.name||s.brand||'Tankstelle'};
+    if (s.brand) t.brand=s.brand; if (s.street) t['addr:street']=s.street; if (s.houseNumber) t['addr:housenumber']=String(s.houseNumber).trim();
+    if (s.postCode) t['addr:postcode']=String(s.postCode).padStart(5,'0'); if (s.place) t['addr:city']=s.place;
+    it={u:++UID,k:'fuel',lat:s.lat,lon:s.lng,t,id:'tk/'+s.id,tkId:s.id,tk:true}; TKU.set(s.id,it); BYU.set(it.u,it); }
+  return it;
+}
+function tkMin(){ if (!map) return 0; const b=map.getBounds(), v=[...TKS.values()].filter(s=>tkFresh(s)&&s.isOpen&&s[tkFuel]>0&&b.contains([s.lng,s.lat])).map(s=>s[tkFuel]); return v.length?Math.min(...v):0; }
+// Preisschild: blau = günstig (bis 2 ct über dem günstigsten im Ausschnitt), weiß = normal, orange = ab 8 ct teurer, grau = geschlossen
+function tkProps(s,p,min){
+  if (!tkFresh(s)) return;
+  if (!s.isOpen){ p.pr='zu'; p.pc=3; p.ps=99999; return; }
+  const v=s[tkFuel]; if (!(v>0)) return;
+  p.pr=tkPrice(v); p.pc=min&&v<=min+0.0205?0:min&&v>=min+0.0795?2:1; p.ps=Math.round(v*1000);
+}
+function rrect(x,a,b,w,h,r){ x.beginPath(); x.moveTo(a+r,b); x.arcTo(a+w,b,a+w,b+h,r); x.arcTo(a+w,b+h,a,b+h,r); x.arcTo(a,b+h,a,b,r); x.arcTo(a,b,a+w,b,r); x.closePath(); }
+function tkBadges(){
+  if (!map) return;
+  [['#1F7FDB','#ffffff'],['#ffffff','#1F7FDB'],['#E65100','#ffffff'],['#CFD8DC','#ffffff'],['#D32F2F','#ffffff']].forEach(([bg,edge],i)=>{
+    const id='tkb-'+i; if (map.hasImage(id)) return;
+    const w=48,h=40,c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
+    x.shadowColor='rgba(0,0,0,.32)'; x.shadowBlur=4; x.shadowOffsetY=2;
+    rrect(x,4,3,w-8,h-10,11); x.fillStyle=bg; x.fill(); x.shadowColor='transparent'; x.lineWidth=2.5; x.strokeStyle=edge; x.stroke();
+    map.addImage(id,x.getImageData(0,0,w,h),{pixelRatio:2,stretchX:[[16,32]],stretchY:[[14,20]],content:[10,7,38,27]});
+  });
+}
 function draw(){
   const src=map&&map.getSource('pois'); if (!src) return;
   const fs=[];
+  const tk=KEYS.tkKey&&active.has('fuel') ? tkMatch(DATA.fuel?DATA.fuel.items:[]) : null, min=tk?tkMin():0;
   ORDER.forEach((k,o)=>{ if (!active.has(k)||!DATA[k]) return;
-    for (const it of DATA[k].items) fs.push({type:'Feature',geometry:{type:'Point',coordinates:[it.lon,it.lat]},properties:{k,u:it.u,o,n:it.t.name||'',pb:priceBadge(k,it.t)}}); });
+    for (const it of DATA[k].items){ const p={k,u:it.u,o,n:it.t.name||'',pb:priceBadge(k,it.t)};
+      if (tk&&k==='fuel'&&it.tkId!=null) tkProps(TKS.get(it.tkId),p,min);
+      if (k==='limits'){ const li=limitOf(it.t); if (!li.lv) continue; const useH=li.hl>=li.wl&&li.H>0;
+        p.pr=useH?n1(li.H)+' m':n1(li.W)+' t'; p.pc=li.lv===2?4:2; p.ps=li.lv===2?0:1; }
+      fs.push({type:'Feature',geometry:{type:'Point',coordinates:[it.lon,it.lat]},properties:p}); } });
+  // Tankstellen mit Preisen, die in OpenStreetMap (noch) fehlen
+  tkExtra=[];
+  if (tk){ const o=ORDER.indexOf('fuel');
+    tk.fresh.forEach(s=>{ if (tk.used.has(s.id)) return; const it=tkItem(s); tkExtra.push(it);
+      const p={k:'fuel',u:it.u,o,n:s.brand||s.name||'',pb:''}; tkProps(s,p,min);
+      fs.push({type:'Feature',geometry:{type:'Point',coordinates:[s.lng,s.lat]},properties:p}); }); }
   src.setData({type:'FeatureCollection',features:fs});
 }
 
@@ -609,6 +817,18 @@ async function rasterOn(k){
       status[k]=new Date(f.time*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
     }catch(e){ status[k]='err'; status._err='Regenradar nicht erreichbar'; ui(); return; }
     if (!active.has(k)) return;
+  } else if (d.src==='mapillary'){
+    // wo es Straßenansicht-Fotos gibt (Linien = Fahrten, Punkte = einzelne Fotos); Tipp zeigt die Fotos
+    if (map.getSource(id)) map.removeSource(id);
+    map.addSource(id,{type:'vector',tiles:[`https://tiles.mapillary.com/maps/vtp/mly1_public/2/{z}/{x}/{y}?access_token=${encodeURIComponent(KEYS.mlKey)}`],minzoom:6,maxzoom:14,attribution:'<a href="https://www.mapillary.com">Mapillary</a>'});
+    map.addLayer({id,type:'line',source:id,'source-layer':'sequence',minzoom:6,layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':'#2490EC','line-opacity':.75,'line-width':['interpolate',['linear'],['zoom'],6,1,12,2.5,16,5]}},'sel');
+    map.addLayer({id:id+'-pt',type:'circle',source:id,'source-layer':'image',minzoom:15,
+      paint:{'circle-radius':['interpolate',['linear'],['zoom'],15,2.5,18,5],'circle-color':'#155DA6','circle-stroke-color':'#fff','circle-stroke-width':1}},'sel');
+    status[k]='an'; ui();
+    if (map.getZoom()<6) toast('Straßenansicht-Fotos: zum Sehen näher heranzoomen',3000);
+    else if (!store.get('mlyHint')){ store.set('mlyHint',1); toast('Blaue Linien = hier gibt es Straßenansicht-Fotos. Antippen zeigt sie.',4500); }
+    return;
   } else {
     src={type:'raster',tiles:[`https://tile.waymarkedtrails.org/${d.src}/{z}/{x}/{y}.png`],tileSize:256,maxzoom:18,attribution:'<a href="https://waymarkedtrails.org">Waymarked Trails</a>'};
     status[k]='an';
@@ -618,7 +838,7 @@ async function rasterOn(k){
   map.addLayer({id,type:'raster',source:id,paint:{'raster-opacity':d.src==='radar'?.6:.9}},'sel');
   ui();
 }
-function rasterOff(k){ const id='r-'+k; try{ if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }catch(e){} }
+function rasterOff(k){ const id='r-'+k; try{ if (map.getLayer(id+'-pt')) map.removeLayer(id+'-pt'); if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }catch(e){} }
 
 // ---------- Ein- und Ausschalten ----------
 function toggle(k){
@@ -627,6 +847,7 @@ function toggle(k){
   if (active.has(k)){ active.delete(k); delete status[k]; if (d.type===R) rasterOff(k); }
   else { active.add(k); if (d.type===R) rasterOn(k); else want(k); }
   store.set('active',[...active]); draw(); ui(); if (openMenu) renderSheet();
+  if (k==='fuel') tkSoon(150);
 }
 function allOff(){ [...active].forEach(k=>{ if (L[k].type===R) rasterOff(k); delete status[k]; }); active.clear(); store.set('active',[]); draw(); ui(); if (openMenu) renderSheet(); }
 
@@ -747,8 +968,10 @@ $('#card').addEventListener('click',e=>{
   const sb=e.target.closest('[data-style]'); if (sb){ const id=sb.dataset.style; if (id!==mapCfg.id) setMapStyle(id); mapPicker(); return; }
   if (e.target.closest('[data-de]')){ setMapStyle(mapCfg.id,!mapCfg.de); mapPicker(); return; }
   if (e.target.closest('[data-diag]')){ diag(); return; }
+  if (e.target.closest('[data-keys]')){ closeCard(); if (tools.keys) tools.keys(); return; }
   if (e.target.closest('[data-legal]')){ closeCard(); if (tools.legal) tools.legal(); return; }
   if (e.target.closest('[data-close]')){ closeCard(); return; }
+  const fb=e.target.closest('[data-fuel]'); if (fb){ tkFuel=fb.dataset.fuel; store.set('tkFuel',tkFuel); draw(); showPoi(+fb.dataset.u); toast(`Karte zeigt jetzt ${TKF[tkFuel]}-Preise`,1800); return; }
   const a=e.target.closest('[data-act]'); if (!a || !cardPlace) return;
   const pl=cardPlace, act=a.dataset.act;
   if (act==='route'){ if (App.routeTo) App.routeTo(pl); else toast('Navigation wird geladen …'); }
@@ -762,6 +985,7 @@ function showPlace(pl){
   openCard(`<div class="chd"><span class="ic" style="background:#D32F2F"><span class="ms">location_on</span></span><h2>${esc(pl.name||'Gewählter Ort')}<small>${esc(pl.sub||'')}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
   <div class="body"><div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button>${pl.mark?'<button class="b3" data-act="near"><span class="ms">near_me</span>In der Nähe</button><button class="b3" data-act="mine"><span class="ms">add_location_alt</span>Platz eintragen</button>':''}</div>${pl.mark?'<p class="muted" style="margin:8px 2px 0">Lange auf die Karte drücken setzt einen neuen Punkt.</p>':''}</div>`);
   cardPlace=pl; setSel([pl.lon,pl.lat]);
+  if (App.cardExtras) App.cardExtras({lat:pl.lat,lon:pl.lon,k:'place',name:pl.name&&pl.name!=='Markierter Punkt'?pl.name:'Markierter Punkt',reopen:()=>showPlace(pl)});
 }
 
 // ---------- Details zu einem Ort ----------
@@ -771,6 +995,16 @@ function showPoi(u){
   const it=BYU.get(u); if (!it) return;
   const d=L[it.k], t=it.t, name=t.name||t.brand||t.operator||short(d);
   const facts=[], lines=[];
+  // Spritpreise (Tankerkönig) – Sorte antippen = diese Sorte auf der Karte zeigen
+  const tks=it.k==='fuel'&&it.tkId!=null?TKS.get(it.tkId):null; let tkHtml='';
+  if (tks){ const mins=Math.round((Date.now()-tks.at)/60000), min=tkMin();
+    tkHtml=`<div class="tkp">${Object.keys(TKF).map(f=>`<button class="b3${f===tkFuel?' on':''}" data-fuel="${f}" data-u="${u}"><small>${TKF[f]}</small><b>${tks[f]>0?tkPrice(tks[f]):'–'}</b></button>`).join('')}</div>
+    <p class="muted" style="margin:4px 2px 8px">${tks.isOpen?'geöffnet':'<b style="color:#E65100">geschlossen</b>'} · Preise in Euro von Tankerkönig (MTS-K), ${mins<1?'gerade abgefragt':'abgefragt vor '+mins+' Min.'}${min&&tks.isOpen&&tks[tkFuel]>0?(tks[tkFuel]<=min+0.0005?' · <b>günstigste im Ausschnitt</b>':` · ${String(Math.round((tks[tkFuel]-min)*1000)/10).replace('.',',')} ct über der günstigsten im Ausschnitt`):''}</p>`; }
+  // Höhe/Gewicht gegen das aktive Fahrzeug
+  if (it.k==='limits'){ const li=limitOf(t), V=vehHW(), RES=['passt','knapp','passt nicht'], COLS=['#1F7FDB','#E65100','#D32F2F'];
+    if (li.H>0) lines.push(['height',`Durchfahrtshöhe <b>${n1(li.H)} m</b>${/'/.test(t.maxheight)?` (${esc(t.maxheight)})`:''} – dein Fahrzeug ${n1(V.h)} m: <b style="color:${COLS[li.hl]}">${RES[li.hl]}</b>`,1]);
+    if (li.W>0) lines.push(['scale',`Gewichtsgrenze <b>${n1(li.W)} t</b> – dein Fahrzeug ${n1(V.w)} t: <b style="color:${COLS[li.wl]}">${RES[li.wl]}</b>`,1]);
+    lines.push(['info','Angaben aus OpenStreetMap – vor Ort gelten immer die Schilder.']); }
   const pr=priceEUR(t);
   if (pr===0) facts.push('<span class="price">kostenlos</span>');
   else if (pr!=null) facts.push(`<span class="price">ca. ${esc((Math.round(pr*10)/10).toString().replace('.',','))} €</span>`);
@@ -793,12 +1027,15 @@ function showPoi(u){
   const web=webRaw ? (/^https?:\/\//i.test(webRaw)?webRaw:'https://'+webRaw) : '';
   const geo=`geo:${it.lat},${it.lon}?q=${it.lat},${it.lon}(${encodeURIComponent(name)})`;
   openCard(`<div class="chd"><span class="ic" style="background:${d.color}"><span class="ms">${d.icon}</span></span><h2>${esc(name)}<small>${esc(short(d))}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
-  <div class="body">${facts.length?`<div class="facts">${facts.join('')}</div>`:''}
-  ${lines.length?`<div class="lines">${lines.map(([i,v])=>`<div><span class="ms">${i}</span><span>${esc(v)}</span></div>`).join('')}</div>`:''}
+  <div class="body"><div class="phx" hidden></div>${tkHtml}${facts.length?`<div class="facts">${facts.join('')}</div>`:''}
+  ${lines.length?`<div class="lines">${lines.map(([i,v,raw])=>`<div><span class="ms">${i}</span><span>${raw?v:esc(v)}</span></div>`).join('')}</div>`:''}
   <div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button><button class="b3" data-act="rate"><span class="ms">rate_review</span>Bewerten</button>${web?`<a class="b3" href="${esc(web)}" target="_blank" rel="noopener"><span class="ms">language</span>Website</a>`:''}${phone?`<a class="b3" href="tel:${esc(phone.replace(/[^\d+]/g,''))}"><span class="ms">call</span>${esc(phone)}</a>`:''}</div>
-  <a class="osm" href="${esc(geo)}">In anderer Navi-App öffnen</a> · <a class="osm" href="https://www.openstreetmap.org/${esc(it.id)}" target="_blank" rel="noopener">Daten von OpenStreetMap</a></div>`);
+  <a class="osm" href="${esc(geo)}">In anderer Navi-App öffnen</a> · ${it.tk?'<span class="osm">Daten von Tankerkönig (MTS-K)</span>':`<a class="osm" href="https://www.openstreetmap.org/${esc(it.id)}" target="_blank" rel="noopener">Daten von OpenStreetMap</a>`}</div>`);
   const feat={}; [['power_supply','power'],['drinking_water','water'],['sanitary_dump_station','dump'],['toilets','wc'],['shower','shower']].forEach(([a,b])=>{ if (YES(t[a])) feat[b]=true; });
   if (/wlan|yes|wifi/.test(t.internet_access||'')) feat.wifi=true; if (t.dog==='yes'||t.dog==='leashed') feat.dogs=true;
+  // Bilder (Wikipedia, Commons, Mapillary) – kommen nach, sobald geladen
+  if (App.photosFor && !['fuel','wc','shop','food','ev','hosp','pharm','police'].includes(it.k)) App.photosFor($('#card .phx'),{lat:it.lat,lon:it.lon,t,k:it.k,id:it.id,name});
+  if (App.cardExtras) App.cardExtras({lat:it.lat,lon:it.lon,k:it.k,name,reopen:()=>showPoi(u)});
   cardPlace={lat:it.lat,lon:it.lon,name,kind:short(d),pre:{name,price:pr,feat,kind:it.k==='camp'?'camp':['park','womopark','rast','hof'].includes(it.k)?'park':['stell','cheap'].includes(it.k)?'stell':'sight'}};
   setSel([it.lon,it.lat]);
 }
@@ -844,7 +1081,10 @@ async function diag(){
     ['Wetter (Open-Meteo)','https://api.open-meteo.com/v1/forecast?latitude=50&longitude=8&current=temperature_2m'],
     ['Suche (Photon)','https://photon.komoot.io/api/?q=Berlin&limit=1'],
     ['Regenradar (RainViewer)','https://api.rainviewer.com/public/weather-maps.json'],
-    ['Rad- und Wanderwege','https://tile.waymarkedtrails.org/hiking/10/535/345.png']];
+    ['Rad- und Wanderwege','https://tile.waymarkedtrails.org/hiking/10/535/345.png'],
+    ...(KEYS.mtKey?[['Karten MapTiler (Schlüssel)',MTU('streets-v2')]]:[]),
+    ...(KEYS.myKey?[['Karten Mapy.com (Schlüssel)',`https://api.mapy.com/v1/maptiles/basic/256/10/550/340?apikey=${encodeURIComponent(KEYS.myKey)}`]]:[]),
+    ...(KEYS.tkKey?[['Spritpreise Tankerkönig (Schlüssel)',`https://creativecommons.tankerkoenig.de/json/list.php?lat=51.1&lng=8.2&rad=2&sort=dist&type=all&apikey=${encodeURIComponent(KEYS.tkKey)}`]]:[])];
   $('#dg').innerHTML=tests.map((t,i)=>`<div id="dg${i}"><span class="ms">hourglass_empty</span><span>${esc(t[0])}: …</span></div>`).join('');
   await Promise.all(tests.map(async([name,url,ql],i)=>{
     const t0=performance.now(), ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),20000); let ok=false, txt;
@@ -854,7 +1094,9 @@ async function diag(){
         if (!r.status) txt='nicht erreichbar'+(r.text?' ('+snip(r.text).slice(0,50)+')':'');
         else if (!r.ok) txt='Fehler '+r.status+(snip(r.text)?' – '+snip(r.text).slice(0,60):'');
         else { try{ JSON.parse(r.text); ok=true; txt='in Ordnung'+ms(); }catch(e){ txt='ungültige Antwort „'+snip(r.text)+'“'; } } }
-      else { const r=await fetch(url,{signal:ctrl.signal,cache:'no-store'}); ok=r.ok; txt=(ok?'in Ordnung':'Fehler '+r.status)+ms(); }
+      else { const r=await fetch(url,{signal:ctrl.signal,cache:'no-store'}); ok=r.ok; txt=(ok?'in Ordnung':r.status===401||r.status===403?'Schlüssel abgelehnt ('+r.status+')':'Fehler '+r.status)+ms();
+        // Tankerkönig meldet einen falschen Schlüssel in der Antwort, nicht über den Status
+        if (ok&&/tankerkoenig/.test(url)){ try{ const j=await r.json(); if (j.ok===false){ ok=false; txt='abgelehnt: '+(j.message||'Schlüssel ungültig'); } }catch(_){} } }
     }catch(e){ txt=e.name==='AbortError'?'Zeitüberschreitung':navigator.onLine===false?'offline':'nicht erreichbar'; }
     clearTimeout(to);
     const el=$('#dg'+i); if (el) el.innerHTML=`<span class="ms" style="color:${ok?'#1F7FDB':'#D32F2F'}">${ok?'check_circle':'error'}</span><span>${esc(name)}: ${esc(txt)}</span>`;
@@ -877,12 +1119,18 @@ async function search(v){
     const j=await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(v)}&lang=de&limit=6&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}`)).json();
     if (my!==sreq) return;
     const fs=j.features||[];
-    $('#results').innerHTML=fs.length?fs.map((f,i)=>{ const p=f.properties||{};
+    // Treffer aus den eigenen und eingelesenen Plätzen zuerst
+    const loc=App.localSearch?App.localSearch(v):[];
+    $('#results').innerHTML=loc.map((x,i)=>`<button data-l="${i}"><span class="ms" style="color:${x.col}">${x.ic}</span><span>${esc(x.name)}<small>${esc(x.sub)}</small></span></button>`).join('')+(fs.length||loc.length?fs.map((f,i)=>{ const p=f.properties||{};
       const sub=[p.street&&[p.street,p.housenumber].filter(Boolean).join(' '),p.postcode,p.city||p.town||p.village,p.country].filter(Boolean).filter(x=>x!==p.name).join(', ');
       return `<button data-i="${i}"><span class="ms">location_on</span><span>${esc(p.name||sub)}<small>${esc(sub)}</small></span></button>`; }).join('')
-      :'<button disabled><span class="ms">search_off</span><span>Nichts gefunden</span></button>';
+      :'<button disabled><span class="ms">search_off</span><span>Nichts gefunden</span></button>');
     $('#results').hidden=false;
-    $('#results').onclick=e=>{ const b=e.target.closest('[data-i]'); if (!b) return; const f=fs[+b.dataset.i];
+    $('#results').onclick=e=>{ const l=e.target.closest('[data-l]');
+      if (l){ const x=loc[+l.dataset.l]; $('#results').hidden=true; $('#q').blur();
+        if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:x.lat,lon:x.lon,name:x.name,sub:x.sub}); return; }
+        map.flyTo({center:[x.lon,x.lat],zoom:Math.max(map.getZoom(),14)}); x.open(); return; }
+      const b=e.target.closest('[data-i]'); if (!b) return; const f=fs[+b.dataset.i];
       const [lo,la]=f.geometry.coordinates, ext=f.properties.extent;
       if (ext) map.fitBounds([[ext[0],ext[3]],[ext[2],ext[1]]],{padding:60,maxZoom:14,duration:900}); else map.flyTo({center:[lo,la],zoom:13});
       if (!searchMk){ const el=document.createElement('div'); el.className='pin'; searchMk=new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,-4]}); }
@@ -891,7 +1139,14 @@ async function search(v){
       $('#results').hidden=true; $('#q').blur();
       if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:la,lon:lo,name:pp.name||sub,sub}); }
       else showPlace({lat:la,lon:lo,name:pp.name||sub,sub}); };
-  }catch(e){ if (my===sreq){ $('#results').innerHTML='<button disabled><span class="ms">cloud_off</span><span>Suche gerade nicht erreichbar</span></button>'; $('#results').hidden=false; } }
+  }catch(e){ if (my===sreq){
+    // ohne Netz: wenigstens die eigenen und eingelesenen Plätze
+    const loc=App.localSearch?App.localSearch(v):[];
+    $('#results').innerHTML=loc.map((x,i)=>`<button data-l="${i}"><span class="ms" style="color:${x.col}">${x.ic}</span><span>${esc(x.name)}<small>${esc(x.sub)}</small></span></button>`).join('')+'<button disabled><span class="ms">cloud_off</span><span>Ortssuche gerade nicht erreichbar</span></button>';
+    $('#results').hidden=false;
+    $('#results').onclick=ev=>{ const l=ev.target.closest('[data-l]'); if (!l) return; const x=loc[+l.dataset.l]; $('#results').hidden=true; $('#q').blur();
+      if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:x.lat,lon:x.lon,name:x.name,sub:x.sub}); return; }
+      map.flyTo({center:[x.lon,x.lat],zoom:Math.max(map.getZoom(),14)}); x.open(); }; } }
 }
 
 // ---------- Standort ----------
@@ -899,7 +1154,15 @@ $('#loc').addEventListener('click',()=>{ toast('Standort wird gesucht …',1500)
 
 // ---------- Karte ----------
 if (map){
-  map.on('styleimagemissing',e=>{ const k=String(e.id).slice(2).replace(/-(paid|free)$/,''); if (L[k]) addIcon(L[k]); });
+  map.on('styleimagemissing',e=>{ if (String(e.id).startsWith('tkb-')){ tkBadges(); return; } const k=String(e.id).slice(2).replace(/-(paid|free)$/,''); if (L[k]) addIcon(L[k]); });
+  // Mapy.com verlangt sein Logo auf der Karte (wird erst geladen, wenn eine Mapy-Karte gewählt ist)
+  var mapyLogo=document.createElement('a'); mapyLogo.id='mapyLogo'; mapyLogo.href='https://mapy.com/'; mapyLogo.target='_blank'; mapyLogo.rel='noopener'; mapyLogo.hidden=true;
+  mapyLogo.innerHTML='<img alt="Mapy.com">'; document.body.appendChild(mapyLogo);
+  // Schlüssel abgelehnt: zurück zur Standardkarte
+  map.on('error',e=>{ const er=e&&e.error, st=er&&er.status, url=String((er&&er.url)||'');
+    if ((st===401||st===403) && /maptiler\.com|mapy\.com/.test(url) && /^(mt|mapy)-/.test(mapCfg.id)){
+      toast(`${/mapy/.test(url)?'Mapy.com':'MapTiler'} lehnt den Schlüssel ab (${st}) – zurück zur Standardkarte. Kartenansicht → „Verbindung prüfen“ zeigt mehr.`,6000);
+      setMapStyle('std'); } });
   // nach jedem Laden eines Kartenstils (auch beim Wechsel der Kartenansicht) die eigenen Ebenen anlegen
   let firstStyle=true;
   function ownLayers(){
@@ -911,23 +1174,32 @@ if (map){
       'icon-allow-overlap':false,'icon-padding':1,'symbol-sort-key':['get','o'],
       'text-field':['step',['zoom'],'',13,['get','n']],'text-font':['Noto Sans Bold'],'text-size':12,
       'text-offset':[0,1.45],'text-anchor':'top','text-optional':true,'text-max-width':9},
-      paint:{'text-color':mapCfg.id==='dark'||mapCfg.id==='sat'?'#ffffff':'#0f2b4a','text-halo-color':mapCfg.id==='dark'||mapCfg.id==='sat'?'rgba(0,0,0,.8)':'#fff','text-halo-width':1.6}});
+      paint:{'text-color':DARKMAPS.has(mapCfg.id)?'#ffffff':'#0f2b4a','text-halo-color':DARKMAPS.has(mapCfg.id)?'rgba(0,0,0,.8)':'#fff','text-halo-width':1.6}});
+    tkBadges();
+    if (!map.getLayer('tkp')) map.addLayer({id:'tkp',type:'symbol',source:'pois',filter:['has','pr'],minzoom:11,layout:{
+      'text-field':['get','pr'],'text-font':['Noto Sans Bold'],'text-size':12,'text-anchor':'bottom','text-offset':[0,-1.45],
+      'icon-image':['concat','tkb-',['to-string',['get','pc']]],'icon-text-fit':'both','icon-text-fit-padding':[3,7,2,7],
+      'symbol-sort-key':['get','ps'],'text-allow-overlap':false,'icon-allow-overlap':false,'text-ignore-placement':true,'icon-ignore-placement':true,'text-padding':1},
+      paint:{'text-color':['match',['get','pc'],1,'#0f2b4a',3,'#37474F','#ffffff']}});
   }
   map.on('style.load',async()=>{
     if (firstStyle) await makeIcons(); else ORDER.forEach(k=>addIcon(L[k]));
+    { const on=mapCfg.id.startsWith('mapy-'); mapyLogo.hidden=!on; const im=mapyLogo.firstChild; if (on&&!im.src) im.src='https://api.mapy.com/img/api/logo.svg'; }
     ownLayers(); deLabels(); draw();
     active.forEach(k=>{ if (L[k].type===R) rasterOn(k); else if (firstStyle) want(k); });
     App.onStyle.forEach(f=>{ try{ f(); }catch(e){} });
     if (firstStyle){
       firstStyle=false;
       map.on('click','poi',e=>{ const f=e.features&&e.features[0]; if (f){ tapWx=false; showPoi(+f.properties.u); renderHint(); } });
+      map.on('click','tkp',e=>{ if (map.queryRenderedFeatures(e.point,{layers:['poi']}).length) return; const f=e.features&&e.features[0]; if (f){ tapWx=false; showPoi(+f.properties.u); renderHint(); } });
+      if (active.has('fuel')) tkSoon(1500);
       map.on('mouseenter','poi',()=>map.getCanvas().style.cursor='pointer');
       map.on('mouseleave','poi',()=>map.getCanvas().style.cursor='');
     }
     ui();
   });
   map.on('click',e=>{
-    if (map.getLayer('poi') && map.queryRenderedFeatures(e.point,{layers:['poi']}).length) return;
+    if (map.getLayer('poi') && map.queryRenderedFeatures(e.point,{layers:map.getLayer('tkp')?['poi','tkp']:['poi']}).length) return;
     $('#results').hidden=true;
     if (tapWx){ tapWx=false; renderHint(); weather(e.lngLat.lng,e.lngLat.lat,''); return; }
     if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:e.lngLat.lat,lon:e.lngLat.lng}); return; }
@@ -938,10 +1210,11 @@ if (map){
   map.on('moveend',()=>{
     clearTimeout(mt);
     mt=setTimeout(()=>{
-      const c=map.getCenter(); store.set('view',{c:[+c.lng.toFixed(4),+c.lat.toFixed(4)],z:+map.getZoom().toFixed(2)});
+      const c=map.getCenter(); store.set('view',{c:[+c.lng.toFixed(4),+c.lat.toFixed(4)],z:+map.getZoom().toFixed(2),b:+map.getBearing().toFixed(1)});
       ORDER.forEach(k=>{ if (!active.has(k)) return;
         if (map.getZoom()<L[k].minZ){ status[k]='zoom'; }
         else if (needs(k) || status[k]==='zoom' || status[k]==='err') want(k); });
+      if (active.has('fuel') && KEYS.tkKey){ draw(); tkSoon(); }
       ui();
     },650);
   });
@@ -982,8 +1255,9 @@ function setMe(ll,heading){
 }
 
 // Schnittstelle für die Bausteine (fahrzeug.js, listen.js, notfall.js, navi.js)
-window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, onBack:[], onStyle:[], mapPicker, WMO, wxTapMode, toggleRaster:k=>{ if (!active.has(k)) toggle(k); },
+window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, KEYS, onBack:[], onStyle:[], mapPicker, WMO, wxTapMode, toggleRaster:k=>{ if (!active.has(k)) toggle(k); },
   get me(){ return me; }, get meMarker(){ return meMk; }, setMe, locate,
+  overpass, styleId:()=>mapCfg.id, setStyleId:id=>setMapStyle(id),
   openCard, closeCard, setSel, showPlace, weather, revGeo, aiPost, setPlace:pl=>{ cardPlace=pl; }, closeSheet:()=>{ if (openMenu) closeSheet(); },
   // Orte der eingeschalteten Ebenen in der Nähe der Kartenmitte (für den KI-Assistenten)
   nearby(n=40){ const c=map.getCenter(), out=[]; ORDER.forEach(k=>{ if (!active.has(k)||!DATA[k]) return; DATA[k].items.forEach(it=>out.push({name:it.t.name||'', kind:short(L[k]), km:km([c.lng,c.lat],[it.lon,it.lat]), lat:it.lat, lon:it.lon, price:priceEUR(it.t)})); });
@@ -997,7 +1271,7 @@ window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, onBack:[], onS
     return (DATA[k]&&DATA[k].items)||[]; },
   label:k=>L[k]?short(L[k]):k, priceEUR, showPoi, priceBadge,
   // alle geladenen Orte der eingeschalteten Ebenen (für Liste und Fadenkreuz)
-  allItems(){ const out=[]; ORDER.forEach(k=>{ if (active.has(k)&&DATA[k]) DATA[k].items.forEach(it=>out.push(it)); }); return out; },
+  allItems(){ const out=[]; ORDER.forEach(k=>{ if (active.has(k)&&DATA[k]) DATA[k].items.forEach(it=>out.push(it)); }); if (active.has('fuel')) tkExtra.forEach(it=>out.push(it)); return out; },
   layerInfo:k=>L[k]&&{label:short(L[k]),color:L[k].color,icon:L[k].icon,m:L[k].m,type:L[k].type},
   isActive:k=>active.has(k), status:k=>status[k], get cardOpen(){ return $('#card').classList.contains('open'); },
   openItem(u){ pageClose(); const it=BYU.get(u); if (!it) return false; map.flyTo({center:[it.lon,it.lat],zoom:Math.max(map.getZoom(),13)}); setTimeout(()=>showPoi(u),300); return true; },
@@ -1014,6 +1288,9 @@ ui();
 <script src="notfall.js"></script>
 <script src="navi-link.js"></script>
 <script src="plaetze.js"></script>
+<script src="importe.js"></script>
+<script src="sicherung.js"></script>
+<script src="bilder.js"></script>
 <script src="level.js"></script>
 <script src="rechner.js"></script>
 <script src="sprache.js"></script>
@@ -1027,5 +1304,9 @@ ui();
 <script src="wetter.js"></script>
 <script src="navi/config.js"></script>
 <script src="rechtliches.js"></script>
+<script src="fremdapps.js"></script>
+<script src="umgebung.js"></script>
+<script src="schluessel.js"></script>
+<script src="schweben.js"></script>
 </body>
 </html>

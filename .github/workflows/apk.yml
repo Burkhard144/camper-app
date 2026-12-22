@@ -57,10 +57,13 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk out/Camper-App-1.0.${{ github.run_number }}.apk
 
+      # Zwischendatei nur kurz aufheben; ist der Speicher voll, trotzdem weiter zur Release-Seite
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: Camper-App-1.0.${{ github.run_number }}
           path: out/*
+          retention-days: 1
 
       - name: Release veröffentlichen
         if: github.ref == 'refs/heads/main'

@@ -1,7 +1,7 @@
 # Camper App
 
 Eigene Android-App für Camper: eine große Karte, unten die Hauptmenüs
-(Plätze, Entdecken, Reise, Wetter, Notfall, Mehr). Jede Kachel schaltet eine
+(Plätze, Entdecken, Navi, Reise, Notfall). Jede Kachel schaltet eine
 Ebene auf der Karte ein oder aus, beliebig kombinierbar.
 
 - Oberfläche: `app/src/main/assets/www/index.html` (läuft auch im Browser)
@@ -20,6 +20,23 @@ Ebene auf der Karte ein oder aus, beliebig kombinierbar.
 - Grundsatz: alles kostenlos und ohne Anmeldung (Mindestkonfiguration), Aufrüsten freiwillig.
   Der Assistent antwortet ohne Schlüssel aus den App-Daten und gibt andere Fragen an die kostenlose
   KI-App weiter (Teilen-Menü). Ein eigener Claude-/Gemini-Schlüssel ist nur eine Option.
+
+Aus der eigenen Ausgabe „Camper Burkhard“ übernommen (ohne deren eingebaute Schlüssel und ohne die Übergabe an die WoMo Navi –
+die Camper App behält ihren Navi-Teil):
+
+- **Bedienung** (`www/schweben.js`): Suche, Kartenansicht, Standort, Liste, Fadenkreuz und Assistent schweben und lassen sich
+  frei verschieben (Kartenansicht → „Knöpfe zurücksetzen“); Suchzeile eingefahren, kommt per Lupe; untere Leiste per Anfasser
+  wegschieben; Karte mit zwei Fingern drehbar, roter Kompass-Knopf richtet nach Norden; Quellenangabe klappt nach 5 s zum „i“
+- **Platzlisten** (`www/importe.js`): TomTom (OV2), Garmin (CSV), GPX, KML/KMZ und ZIP in Meine Plätze einlesen, je Liste Farbe,
+  Symbol und Abzeichen T/G, doppelte Plätze zusammenfassen, in der Suche und in „In der Nähe“
+- **Höhen & Gewichte** und **Günstig tanken** (Entdecken → Für dein Fahrzeug), **Wikipedia in der Nähe**
+- **Sicherung** (Reise → Daten, `www/sicherung.js`): alle Daten in eine Datei, auf Google Drive oder in Downloads, und zurückholen
+- **Ort-Karte**: Bilder aus Wikipedia/Commons/OSM (`www/bilder.js`), „Rund um den Ort“ mit Luftbild, Lärm-Check, Sehenswertes
+  und park4night/Search for Sites (`www/umgebung.js`, `www/fremdapps.js`)
+- **Symbole**: Wohnmobil statt Wohnwagen, Toilette für Entsorgung, weitere Listensymbole (`tools/symbole.py`)
+- **Eigene Schlüssel** (freiwillig, Kartenansicht → „Eigene Schlüssel“, `www/schluessel.js`): MapTiler (mehr Karten, scharfes
+  Luftbild), Mapy.com, Tankerkönig (Spritpreise), Mapillary (Straßenansicht). Die App enthält selbst keinen Schlüssel;
+  ohne Schlüssel bleibt alles frei nutzbar (Luftbild dann mit dem freien Sentinel-2-Bild).
 
 Der Navi-Teil (`www/navi/`) ist eine Kopie der Reise-Navi. Neu übernehmen:
 `python3 tools/navi_uebernehmen.py <Pfad zum reise-navi-Projekt>` – das Skript kopiert die Seite

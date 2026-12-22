@@ -11,11 +11,13 @@ function open() {
   <p>Die Camper App ist ein privates Projekt, unentgeltlich und ohne kommerzielle Absicht.</p>` : ''}
   <h3>Datenschutz</h3>
   <p>Die Camper App hat keinen eigenen Server, kein Benutzerkonto, keine Werbung, kein Tracking und keine Cookies. Der Herausgeber erhält keine Daten von dir.</p>
-  <p><b>Nur auf deinem Handy gespeichert:</b> Fahrzeuge, Einstellungen, eigene Plätze mit Fotos und Bewertungen, Reisetagebuch mit Fotos, Pack- und Checklisten, Wunschliste, eigene Notrufnummern, das Notfallprofil, der Verlauf des Assistenten und – nur wenn du einen einträgst – ein eigener KI-Schlüssel. Du löschst alles, indem du die App-Daten löschst oder die App deinstallierst.</p>
+  <p><b>Nur auf deinem Handy gespeichert:</b> Fahrzeuge, Einstellungen, eigene Plätze mit Fotos und Bewertungen, Reisetagebuch mit Fotos, Pack- und Checklisten, Wunschliste, eigene Notrufnummern, das Notfallprofil, eingelesene Platzlisten, der Verlauf des Assistenten und – nur wenn du welche einträgst – eigene Schlüssel (KI, Karten, Spritpreise, Straßenansicht). Eine Sicherung landet nur dort, wo du sie im Teilen-Menü bzw. in Downloads ablegst. Du löschst alles, indem du die App-Daten löschst oder die App deinstallierst.</p>
   <p>Dein Standort wird auf dem Gerät verwendet. An einen Dienst geht nur, was für die jeweilige Funktion nötig ist – zum Beispiel der Kartenausschnitt für die Suche nach Plätzen oder der ungefähre Ort fürs Wetter. Dabei sehen die Dienste technisch deine IP-Adresse und die Anfrage:</p>
   <ul>
-    <li>Karten: OpenFreeMap; je nach Auswahl OpenTopoMap oder das Satellitenbild von EOX IT Services (Österreich)</li>
-    <li>Plätze und Orte: Overpass-Server (${ov.join(', ')}) und Photon von komoot (auch Orts- und Adresssuche)</li>
+    <li>Karten: OpenFreeMap; je nach Auswahl OpenTopoMap, das Satellitenbild von EOX IT Services (Österreich), mit eigenem Schlüssel auch MapTiler (Schweiz) oder Mapy.com (Seznam.cz, Tschechien)</li>
+    <li>Nur mit eigenem Schlüssel: Spritpreise an Tankstellen in Deutschland (Tankerkönig) und Straßenansicht-Fotos (Mapillary)</li>
+    <li>Bilder und Beschreibungen in der Ort-Karte, „Sehenswertes“ und „Wikipedia in der Nähe“: Wikipedia, Wikidata und Wikimedia Commons</li>
+    <li>Plätze und Orte: Overpass-Server (${ov.join(', ')}) und Photon von komoot (auch Orts- und Adresssuche); nur wenn Photon keinen Ort kennt, beim Öffnen in park4night/Search for Sites Nominatim (OpenStreetMap)</li>
     <li>Wetter, Luftqualität und Pollen: Open-Meteo</li>
     <li>Unwetterwarnungen in Deutschland: Bright Sky (Daten des Deutschen Wetterdienstes)</li>
     <li>Regenradar (nur wenn eingeschaltet): RainViewer · Rad- und Wanderwege (nur wenn eingeschaltet): Waymarked Trails</li>
@@ -35,6 +37,10 @@ function open() {
     <li>Kartendaten und Plätze © OpenStreetMap-Mitwirkende, ${L('https://www.openstreetmap.org/copyright', 'Open Database License (ODbL)')} · ${L('https://www.openstreetmap.org/fixthemap', 'Fehler in der Karte melden')}</li>
     <li>Karten „Standard“, „Hell“, „Schlicht“, „Nacht“: ${L('https://openfreemap.org', 'OpenFreeMap')}, © OpenMapTiles</li>
     <li>Topografisch: ${L('https://opentopomap.org', 'OpenTopoMap')} (CC-BY-SA), Höhendaten SRTM</li>
+    <li>MapTiler-Karten: ${L('https://www.maptiler.com/copyright/', '© MapTiler')} ${L('https://www.openstreetmap.org/copyright', '© OpenStreetMap-Mitwirkende')} · Mapy.com: ${L('https://api.mapy.com/copyright', '© Seznam.cz a.s. und andere')}</li>
+    <li>Spritpreise: ${L('https://creativecommons.tankerkoenig.de', 'Tankerkönig')} / Markttransparenzstelle für Kraftstoffe (MTS-K), CC BY 4.0</li>
+    <li>Bilder und Texte: ${L('https://de.wikipedia.org', 'Wikipedia')} (CC BY-SA 4.0), ${L('https://commons.wikimedia.org', 'Wikimedia Commons')} (Fotograf und Lizenz stehen am Bild), Straßenansicht ${L('https://www.mapillary.com', 'Mapillary')} (CC BY-SA 4.0)</li>
+    <li>Lärm-Check: Auswertung von ${L('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}-Daten, nur eine Schätzung nach Entfernung</li>
     <li>Satellitenbild: ${L('https://cloudless.eox.at', 'EOxCloudless')} by EOX IT Services GmbH (Contains modified Copernicus Sentinel data), frei für nicht-kommerzielle Nutzung (CC BY-NC-SA 4.0)</li>
     <li>Wetter: ${L('https://open-meteo.com', 'Open-Meteo.com')} (CC BY 4.0) · Luft und Pollen: Copernicus Atmosphere Monitoring Service (CAMS) über Open-Meteo</li>
     <li>Unwetterwarnungen: Deutscher Wetterdienst (Open Data), abgerufen über ${L('https://brightsky.dev', 'Bright Sky')}</li>
@@ -43,7 +49,7 @@ function open() {
     <li>Suche: ${L('https://photon.komoot.io', 'Photon')} (komoot) · Ferien und Feiertage: ${L('https://www.openholidaysapi.org', 'OpenHolidays API')}</li>
     <li>Bußgelder: Bußgeldkatalog (Stand November 2026) und ADAC-Übersicht Ausland (Stand März 2026); Maut- und Vignettenpreise 2026 nach Angaben der Betreiber – ohne Gewähr</li>
     <li>In der App enthalten (nichts wird von fremden Servern nachgeladen): Kartenprogramm MapLibre GL JS (BSD-3-Clause), Schrift Overpass (SIL Open Font License 1.1), Symbole Material Symbols von Google (Apache License 2.0), QR-Code-Erzeugung qrcode-generator von Kazuhiko Arase (MIT)</li>
-    <li>Genannte Marken wie park4night, Search for Sites, Claude, Gemini oder ChatGPT gehören ihren Inhabern. Die Camper App ist mit ihnen nicht verbunden.</li>
+    <li>Genannte Marken wie park4night, Search for Sites, MapTiler, Mapy.com, Tankerkönig, Claude, Gemini oder ChatGPT gehören ihren Inhabern. Die Camper App ist mit ihnen nicht verbunden.</li>
   </ul></div>
   <style>.legal p,.legal li{font-size:14px;line-height:1.5}.legal ul{padding-left:20px;margin:4px 0 8px}.legal h3{margin-top:14px}.legal a{color:var(--acc)}</style>`);
 }

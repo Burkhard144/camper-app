@@ -433,8 +433,8 @@ body:has(#sheet.open) #aiFab,body:has(#card.open) #aiFab{display:none}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', '<button id="aiFab" aria-label="Assistent – kostenlos"><span class="ms">smart_toy</span></button>');
 (() => {
-  const f = $('#aiFab'), lim = (x, y) => [Math.max(6, Math.min(innerWidth - 64, x)), Math.max(96, Math.min(innerHeight - 190, y))];
-  const place = () => { const p = store.get('aiFab', { x: 0, y: .42 }), [x, y] = lim(p.x * innerWidth + (p.x ? 0 : 12), p.y * innerHeight); f.style.left = x + 'px'; f.style.top = y + 'px'; };
+  const f = $('#aiFab'), lim = (x, y) => [Math.max(4, Math.min(innerWidth - 62, x)), Math.max(4, Math.min(innerHeight - 62, y))];   // überall hin verschiebbar
+  const place = () => { const p = store.get('aiFab', null) || { x: 0, y: .42 }, [x, y] = lim(p.x * innerWidth + (p.x ? 0 : 12), p.y * innerHeight); f.style.left = x + 'px'; f.style.top = y + 'px'; };
   place(); addEventListener('resize', place);
   let d = null;
   f.addEventListener('pointerdown', e => { f.setPointerCapture(e.pointerId); const r = f.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false }; });

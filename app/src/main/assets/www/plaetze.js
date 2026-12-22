@@ -82,6 +82,7 @@ function showMine(id) {
   A.setPlace({ lat: p.lat, lon: p.lon, name: p.name, sub: kl });
   A.setSel([p.lon, p.lat]);
   fillThumbs($('#card'));
+  if (A.cardExtras) A.cardExtras({ lat: p.lat, lon: p.lon, k: 'mine', name: p.name, reopen: () => showMine(id) });
 }
 $('#card').addEventListener('click', e => {
   const ed = e.target.closest('[data-myedit]'); if (ed) { const p = P.find(x => x.id === ed.dataset.myedit); if (p) form(p); return; }
@@ -146,7 +147,7 @@ async function form(p, isNew) {
 async function newPlace(lat, lon, pre) {
   const p = { id: 'p' + Date.now(), lat, lon, name: '', kind: 'stell', stars: 0, price: null, feat: {}, note: '', photos: [], created: Date.now() };
   // von einem Ort der Karte übernommen (Bewerten): Name, Preis und Ausstattung vorausfüllen
-  if (pre) { Object.assign(p, { name: pre.name || '', kind: pre.kind || 'stell', price: pre.price != null && pre.price > 0 ? Math.round(pre.price * 100) / 100 : pre.price === 0 ? 0 : null, feat: Object.assign({}, pre.feat) });
+  if (pre) { Object.assign(p, { name: pre.name || '', note: pre.note || '', kind: pre.kind || 'stell', price: pre.price != null && pre.price > 0 ? Math.round(pre.price * 100) / 100 : pre.price === 0 ? 0 : null, feat: Object.assign({}, pre.feat) });
     const near = P.find(x => A.km([x.lon, x.lat], [lon, lat]) < 0.05); if (near) { form(near); return; }
     if (p.name) { form(p, true); return; } }
   try { const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&lang=de`)).json();
@@ -178,6 +179,8 @@ function addPlace() {
   };
 }
 A.addMyPlace = newPlace;
+A.myPlaces = () => P;          // für die Suche oben
+A.showMine = showMine;
 A.tools.mine = list;
 A.tools.addp = addPlace;
 }

@@ -66,7 +66,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val cb = fileCallback
         fileCallback = null
-        cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        // mehrere Dateien auf einmal (z. B. Platzlisten) kommen als ClipData, eine einzelne als data
+        val clip = r.data?.clipData
+        val uris = if (r.resultCode == android.app.Activity.RESULT_OK && clip != null && clip.itemCount > 0)
+            Array(clip.itemCount) { clip.getItemAt(it).uri }
+        else WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data)
+        cb?.onReceiveValue(uris)
     }
 
     private val locLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
@@ -600,7 +605,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                val chooser = Intent.createChooser(send, "Route teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val chooser = Intent.createChooser(send, "Speichern oder teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runOnUiThread { startActivity(chooser) }
             } catch (e: Exception) {
                 toast("Teilen nicht möglich")
