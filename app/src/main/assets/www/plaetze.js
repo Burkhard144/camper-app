@@ -79,7 +79,7 @@ function showMine(id) {
     ${facts ? `<div class="facts">${facts}</div>` : ''}
     ${p.note ? `<div class="lines"><div><span class="ms">notes</span><span>${esc(p.note)}</span></div></div>` : ''}
     <div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-myedit="${esc(p.id)}"><span class="ms">edit</span>Bearbeiten</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button></div></div>`);
-  A.setPlace({ lat: p.lat, lon: p.lon, name: p.name, sub: kl });
+  A.setPlace({ lat: p.lat, lon: p.lon, name: p.name, sub: kl, meta: { k: 'mine', feat: p.feat || {}, price: p.price, id: 'mine/' + p.id, mine: p.id } });
   A.setSel([p.lon, p.lat]);
   fillThumbs($('#card'));
   if (A.cardExtras) A.cardExtras({ lat: p.lat, lon: p.lon, k: 'mine', name: p.name, reopen: () => showMine(id) });

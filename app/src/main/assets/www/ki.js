@@ -432,6 +432,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 body:has(#sheet.open) #aiFab,body:has(#card.open) #aiFab{display:none}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', '<button id="aiFab" aria-label="Assistent – kostenlos"><span class="ms">smart_toy</span></button>');
+A.aiOpen = open;   // Aufruf aus dem „Mehr“-Knopf
 (() => {
   const f = $('#aiFab'), lim = (x, y) => [Math.max(4, Math.min(innerWidth - 62, x)), Math.max(4, Math.min(innerHeight - 62, y))];   // überall hin verschiebbar
   const place = () => { const p = store.get('aiFab', null) || { x: 0, y: .42 }, [x, y] = lim(p.x * innerWidth + (p.x ? 0 : 12), p.y * innerHeight); f.style.left = x + 'px'; f.style.top = y + 'px'; };

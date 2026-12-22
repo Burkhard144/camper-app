@@ -36,7 +36,7 @@ document.body.insertAdjacentHTML('beforeend', `<div id="fabs"><button class="b3 
 
 // ---------- Anzahl der geladenen Orte am Listen-Knopf ----------
 function count() {
-  const n = A.allItems().length, b = $('#fabList');
+  const n = A.allItems().filter(it => !A.radOk || A.radOk(it.lat, it.lon)).length, b = $('#fabList');
   let c = b.querySelector('.cnt'); if (!n) { if (c) c.remove(); return; }
   if (!c) { c = document.createElement('span'); c.className = 'cnt'; b.appendChild(c); }
   c.textContent = n > 999 ? '999+' : n;
@@ -59,7 +59,7 @@ function check() {
   if (!XC.on) return;
   const mr = map.getContainer().getBoundingClientRect();
   let best = null, bd = 1e9;
-  for (const it of A.allItems()) { const q = map.project([it.lon, it.lat]), d = Math.hypot(q.x + mr.left - XC.x, q.y + mr.top - XC.y); if (d < bd) { bd = d; best = it; } }
+  for (const it of A.allItems()) { if (A.radOk && !A.radOk(it.lat, it.lon)) continue; const q = map.project([it.lon, it.lat]), d = Math.hypot(q.x + mr.left - XC.x, q.y + mr.top - XC.y); if (d < bd) { bd = d; best = it; } }
   // eigene Plätze und Tagebuch zählen nicht – nur Orte der eingeschalteten Ebenen
   const cur = XC.hit && A.allItems().find(it => it.u === XC.hit);
   if (cur) { const q = map.project([cur.lon, cur.lat]); if (Math.hypot(q.x + mr.left - XC.x, q.y + mr.top - XC.y) < 46 && (best === cur || bd >= 26)) return; }

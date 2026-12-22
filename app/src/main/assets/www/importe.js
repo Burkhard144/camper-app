@@ -19,6 +19,18 @@ function count() { IMP.groups = {}; IMP.items.forEach(x => { IMP.groups[x.g] = (
 
 // ---------- Dateien lesen ----------
 const stripHtml = h => String(h || '').replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+// Zeichensatz: erst UTF-8 versuchen (heute üblich), nur wenn das nicht passt Windows-1252 (ältere TomTom-Dateien)
+const U8F = new TextDecoder('utf-8', { fatal: true }), W1252 = new TextDecoder('windows-1252');
+const decBytes = b => { try { return U8F.decode(b); } catch (e) { return W1252.decode(b); } };
+// falsch gelesene Umlaute reparieren: UTF-8 als Windows-1252 gelesen („MÃ¼sen“ → „Müsen“)
+const CP = { 0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A, 0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E,
+  0x2018: 0x91, 0x2019: 0x92, 0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C, 0x017E: 0x9E, 0x0178: 0x9F };
+const MOJI = /[\u00C2-\u00F4][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]/;
+function fixMoji(s) {
+  if (!s || !MOJI.test(s)) return s;
+  const b = []; for (const ch of s) { const c = ch.codePointAt(0); if (c < 0x100) b.push(c); else if (CP[c] != null) b.push(CP[c]); else return s; }
+  try { return U8F.decode(new Uint8Array(b)); } catch (e) { return s; }   // passt es nicht als UTF-8, war der Text richtig
+}
 function decodeText(bytes) {
   let t = new TextDecoder('utf-8').decode(bytes);
   if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(bytes);
@@ -45,13 +57,13 @@ async function unzip(buf) {
 function csvSplit(line) { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === ',' || c === ';') { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(x => x.trim()); }
 function parsePlaces(name, bytes) {
   const ext = (name.split('.').pop() || '').toLowerCase(), group = name.split('/').pop().replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Import', out = [];
-  const add = (la, lo, n, d) => { la = +la; lo = +lo; if (isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0)) out.push({ la: +la.toFixed(6), lo: +lo.toFixed(6), n: stripHtml(n).slice(0, 90), d: stripHtml(d).slice(0, 400), g: group }); };
+  const add = (la, lo, n, d) => { la = +la; lo = +lo; if (isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0)) out.push({ la: +la.toFixed(6), lo: +lo.toFixed(6), n: fixMoji(stripHtml(n)).slice(0, 90), d: fixMoji(stripHtml(d)).slice(0, 400), g: group }); };
   if (ext === 'ov2') {
     // TomTom OV2: Datensätze Typ 2/3 = Ort mit Länge, Breite (×100 000) und Text „Name>Beschreibung“
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let p = 0;
     while (p + 5 <= bytes.length) { const ty = bytes[p], len = dv.getInt32(p + 1, true); if (len <= 0) break;
       if ((ty === 2 || ty === 3) && p + 13 <= bytes.length) { const lo = dv.getInt32(p + 5, true) / 1e5, la = dv.getInt32(p + 9, true) / 1e5; let q = p + 13; while (q < p + len && bytes[q] !== 0) q++;
-        const txt = new TextDecoder('windows-1252').decode(bytes.subarray(p + 13, q)); const parts = txt.split('>'); add(la, lo, parts[0], parts.slice(1).join(' ')); }
+        const txt = decBytes(bytes.subarray(p + 13, q)); const parts = txt.split('>'); add(la, lo, parts[0], parts.slice(1).join(' ')); }
       p += len; }
     return out;
   }
@@ -182,7 +194,8 @@ function nearCalc() {
   for (const i of KEEP) { const x = IMP.items[i]; if (x.la < so || x.la > no || x.lo < w || x.lo > e) continue; out.push(asItem(i)); if (out.length >= 600) break; }
   NEAR = out;
 }
-if (map) map.on('moveend', nearCalc);
+if (map) map.on('moveend', () => { nearCalc(); if (A.RAD && A.RAD.on) paint(); });
+if (A.onRad) A.onRad.push(() => paint());
 { const ai = A.allItems, li = A.layerInfo, sp = A.showPoi;
   A.allItems = () => ai().concat(NEAR);
   A.layerInfo = k => { if (String(k).startsWith('imp:')) { const g = k.slice(4), st = styleOf(g); return { label: g, color: st.col, icon: st.ic, m: 'plaetze', type: 'imp' }; } return li(k); };
@@ -192,8 +205,13 @@ async function draw() {
   dedupeCalc(); nearCalc();
   if (!ensureLayer()) return;
   try { await document.fonts.load('25px "Material Symbols Rounded"'); } catch (e) {}
-  const fs = [], gi = {};
-  KEEP.forEach(i => { const x = IMP.items[i], dup = DUP.has(i);
+  paint();
+}
+// im Umkreis-Modus nur Plätze um die Kartenmitte, weit herausgezoomt keine
+function paint() {
+  if (!map || !map.getSource('imports')) return;
+  const fs = [], gi = {}, rad = A.RAD && A.RAD.on, vis = !rad || A.radVis();
+  if (vis) KEEP.forEach(i => { const x = IMP.items[i]; if (rad && !A.radOk(x.la, x.lo)) return; const dup = DUP.has(i);
     const im = dup ? (st => makeIcon(st.ic, st.col, srcOfI(i)))(styleOf(x.g)) : gi[x.g] || (gi[x.g] = (st => makeIcon(st.ic, st.col, st.src))(styleOf(x.g)));
     fs.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [x.lo, x.la] }, properties: { i, n: x.n, im } }); });
   map.getSource('imports').setData({ type: 'FeatureCollection', features: fs });
@@ -208,7 +226,7 @@ function showImp(i) {
     ${DUP.has(i) ? `<div class="lines">${DUP.get(i).map(j => { const y = IMP.items[j], sy = styleOf(y.g); return `<div><span class="ms" style="color:${sy.col}">${sy.ic}</span><span>Auch in Liste „${esc(y.g)}“${sy.src ? ' (' + SRC[sy.src] + ')' : ''}${y.n && y.n !== x.n ? ' als „' + esc(y.n) + '“' : ''}${y.d && y.d !== x.d ? '<br><span class="muted">' + esc(y.d) + '</span>' : ''}</span></div>`; }).join('')}</div>` : ''}
     <div class="lines"><div><span class="ms">pin_drop</span><span>${x.la.toFixed(5)}, ${x.lo.toFixed(5)}</span></div></div>
     <div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-imptake="${i}"><span class="ms">bookmark_add</span>Als meinen Platz</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button></div></div>`);
-  A.setPlace({ lat: x.la, lon: x.lo, name: x.n || 'Platz', sub: 'Liste „' + x.g + '“' });
+  A.setPlace({ lat: x.la, lon: x.lo, name: x.n || 'Platz', sub: 'Liste „' + x.g + '“', meta: { u: IU + i, k: 'imp:' + x.g, t: {}, id: 'imp/' + x.g + '/' + x.la + ',' + x.lo } });
   A.setSel([x.lo, x.la]);
   if (A.photosFor) A.photosFor($('#card .phx'), { lat: x.la, lon: x.lo, t: {}, k: 'imp:' + x.g, id: 'imp/' + x.g + '/' + x.la + ',' + x.lo, name: x.n });
   if (A.cardExtras) A.cardExtras({ lat: x.la, lon: x.lo, k: 'imp:' + x.g, name: x.n || 'Platz', reopen: () => showImp(i) });
@@ -322,7 +340,10 @@ A.tools.mine = (...a) => {
 
 // ---------- Start: gespeicherte Listen laden ----------
 (async () => {
-  const d = await kvGet('lists'); if (d && Array.isArray(d)) { IMP.items = d; count(); }
+  const d = await kvGet('lists'); if (d && Array.isArray(d)) { IMP.items = d; count();
+    // schon eingelesene Listen mit falschen Umlauten einmal reparieren und speichern
+    let fixed = 0; d.forEach(x => { const n = fixMoji(x.n), t = fixMoji(x.d); if (n !== x.n || t !== x.d) { x.n = n; x.d = t; fixed++; } });
+    if (fixed) { await kvSet('lists', IMP.items); toast(`Umlaute in ${fixed === 1 ? 'einem eingelesenen Platz' : fixed + ' eingelesenen Plätzen'} repariert`, 3500); } }
   const wait = setInterval(() => { if (ensureLayer()) { clearInterval(wait); draw(); } }, 400);
   setTimeout(() => clearInterval(wait), 30000);
 })();

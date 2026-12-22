@@ -25,7 +25,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #phView{position:fixed;inset:0;z-index:20;background:#06101c;display:flex;flex-direction:column;touch-action:none}
 #phView[hidden]{display:none}
 #phView .img{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#phView .img{position:relative}
 #phView img{max-width:100%;max-height:100%;object-fit:contain;transition:opacity .15s}
+#phView .ld{position:absolute;left:0;right:0;top:50%;text-align:center;color:#cfe3f7;font:700 14px sans-serif;pointer-events:none}
+#phView .ld[hidden]{display:none}
 #phView .cap{padding:10px 16px calc(var(--sb) + 14px);color:#e6f1fb;font-size:13.5px;line-height:1.45}
 #phView .cap b{color:#fff;font-size:15px}
 #phView .cap a{color:#9AD4FF}
@@ -45,8 +48,10 @@ const fileOf = s => { s = decodeURIComponent(String(s || '')); let m = s.match(/
 function fromInfo(p, tag) {
   const ii = p.imageinfo && p.imageinfo[0]; if (!ii || !/^image\/(jpeg|png|webp)$/.test(ii.mime || 'image/jpeg')) return null;
   const md = ii.extmetadata || {};
-  // groß: 1600 px breites Vorschaubild statt des (oft riesigen) Originals
-  const full = ii.thumburl && ii.width > 1600 && /\/\d+px-/.test(ii.thumburl) ? ii.thumburl.replace(/\/\d+px-/, '/1600px-') : ii.url;
+  // groß: Wikimedia liefert nur feste Bildbreiten aus (andere Größen → Fehler 429). Die offizielle Weiterleitung
+  // Special:Redirect wählt selbst eine erlaubte Breite um 1280 px; kleinere Originale direkt.
+  const name = p.title.replace(/^File:/, '').replace(/ /g, '_');
+  const full = ii.width > 1280 ? `https://commons.wikimedia.org/wiki/Special:Redirect/file/${encodeURIComponent(name)}?width=1280` : ii.url;
   return { thumb: ii.thumburl || ii.url, full, title: strip((md.ObjectName || {}).value) || p.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''),
     author: strip((md.Artist || {}).value) || 'unbekannt', license: strip((md.LicenseShortName || {}).value) || 'freie Lizenz', link: ii.descriptionurl, tag };
 }
@@ -131,7 +136,7 @@ async function mapillary(o, rel = 'vom Ort') {
 // ---------- Großansicht ----------
 let V = null;
 function view(list, i) {
-  if (!V) { document.body.insertAdjacentHTML('beforeend', `<div id="phView" hidden><div class="img"><img alt=""></div><div class="cap"></div><span class="cnt"></span>
+  if (!V) { document.body.insertAdjacentHTML('beforeend', `<div id="phView" hidden><div class="img"><img alt=""><span class="ld" hidden></span></div><div class="cap"></div><span class="cnt"></span>
     <button class="x" aria-label="Schließen"><span class="ms">close</span></button><button class="nav prev" aria-label="Voriges Bild"><span class="ms">chevron_left</span></button><button class="nav next" aria-label="Nächstes Bild"><span class="ms">chevron_right</span></button></div>`);
     const el = document.getElementById('phView'); V = { el, list: [], i: 0 };
     el.querySelector('.x').onclick = close; el.querySelector('.prev').onclick = () => go(-1); el.querySelector('.next').onclick = () => go(1);
@@ -142,7 +147,12 @@ function view(list, i) {
   V.list = list; V.i = i; V.el.hidden = false; show();
 }
 function show() {
-  const x = V.list[V.i], im = V.el.querySelector('img'); im.style.opacity = .3; im.onload = () => { im.style.opacity = 1; }; im.src = x.full || x.thumb;
+  const x = V.list[V.i], im = V.el.querySelector('img'), wait = V.el.querySelector('.ld');
+  im.style.opacity = .3; wait.textContent = 'Bild wird geladen …'; wait.hidden = false;
+  im.onload = () => { im.style.opacity = 1; wait.hidden = true; };
+  // großes Bild lädt nicht: wenigstens das Vorschaubild zeigen, nie eine schwarze Fläche
+  im.onerror = () => { if (x.thumb && im.dataset.src !== x.thumb) { im.dataset.src = x.thumb; im.src = x.thumb; } else { im.style.opacity = 0; wait.textContent = 'Dieses Bild lässt sich gerade nicht laden.'; } };
+  im.dataset.src = x.full || x.thumb; im.src = x.full || x.thumb;
   V.el.querySelector('.cap').innerHTML = `<b>${esc(x.title)}</b><br>Foto: ${esc(x.author)} · ${esc(x.license)} · <a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.tag === 'Mapillary' ? 'Mapillary' : 'Quelle')}</a>`;
   V.el.querySelector('.cnt').textContent = V.list.length > 1 ? `${V.i + 1} / ${V.list.length}` : '';
   V.el.querySelectorAll('.nav').forEach(b => { b.hidden = V.list.length < 2; });

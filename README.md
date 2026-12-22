@@ -33,6 +33,11 @@ die Camper App behält ihren Navi-Teil):
 - **Sicherung** (Reise → Daten, `www/sicherung.js`): alle Daten in eine Datei, auf Google Drive oder in Downloads, und zurückholen
 - **Ort-Karte**: Bilder aus Wikipedia/Commons/OSM (`www/bilder.js`), „Rund um den Ort“ mit Luftbild, Lärm-Check, Sehenswertes
   und park4night/Search for Sites (`www/umgebung.js`, `www/fremdapps.js`)
+- **Stand Camper Burkhard 1.0.22** (`www/umkreis.js`, `www/bedienung.js`, `www/suche.js`): rechts nur Standort (mit Kompass) und
+  „Mehr“, Start beim Standort; Plätze im Umkreis 10/30/50 km mit Filter nach Leistungen; Schnellfilter oben (Stellplätze, Camping,
+  Mit Strom, bis 15 €); Ort-Karte mit Leistungen auf einen Blick, Blättern ‹ › und „Fotos, Details & mehr“; Vergleich von bis zu
+  4 Plätzen („Navi“ plant die Route im eingebauten Navi); Einstellungen an einer Stelle (Mehr oder Reise → Daten, mit „Eigene
+  Schlüssel“); Suche mit Gedächtnis und Sprachsuche; Nachtmodus; große Wikimedia-Fotos; OV2-Zeichensatz und Umlaut-Reparatur
 - **Symbole**: Wohnmobil statt Wohnwagen, Toilette für Entsorgung, weitere Listensymbole (`tools/symbole.py`)
 - **Eigene Schlüssel** (freiwillig, Kartenansicht → „Eigene Schlüssel“, `www/schluessel.js`): MapTiler (mehr Karten, scharfes
   Luftbild), Mapy.com, Tankerkönig (Spritpreise), Mapillary (Straßenansicht). Die App enthält selbst keinen Schlüssel;

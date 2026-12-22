@@ -196,6 +196,7 @@ function noiseRate(els, lat, lon) {
   const rows = [...best.values()].sort((a, b) => b.lv - a.lv || a.d - b.d);
   return { rows, lv: rows.reduce((m, r) => Math.max(m, r.lv), 0) };
 }
+A.noiseCheck = o => noiseQuery(o);
 async function noiseShow(o, btn) {
   const out = btn.closest('.ux').querySelector('.uxo');
   if (!out.hidden && out.dataset.w === 'noise') { out.hidden = true; btn.classList.remove('on'); return; }

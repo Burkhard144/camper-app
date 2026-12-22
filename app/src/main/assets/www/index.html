@@ -30,7 +30,8 @@ button,input,a{font:inherit;color:inherit}
 .maplibregl-ctrl-bottom-left{bottom:calc(var(--sb) + 96px)}
 .maplibregl-ctrl-attrib{font-size:11px}
 .me{width:20px;height:20px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 0 0 6px rgba(31,127,219,.25),0 2px 6px rgba(0,0,0,.3)}
-.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#D32F2F;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.spin{width:34px;height:44px;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))}
+.spin svg{display:block}
 </style>
 <div id="map"></div>
 
@@ -295,7 +296,7 @@ const GROUPS=[
   ['tuev','TÜV & Wartung','build','#455A64',T],['fine','Bußgeld­rechner','gavel','#6A1B9A',T],
   ['toll','Maut & Vignetten','toll','#E65100',T],['solar','Solar & Batterie','solar_power','#F59E0B',T]]},
  {m:'reise',t:'Daten',items:[
-  ['backup','Sicherung','cloud_upload','#155DA6',T]]},
+  ['settings','Einstellungen','settings','#1F7FDB',T],['backup','Sicherung','cloud_upload','#155DA6',T]]},
  {m:'notfall',t:'In der Nähe',items:[
   ['hosp','Krankenhäuser','local_hospital','#D32F2F',P,['["amenity"="hospital"]'],8],
   ['pharm','Apotheken','local_pharmacy','#E53935',P,['["amenity"="pharmacy"]'],11],
@@ -334,7 +335,7 @@ function priceEUR(t){
 const active=new Set(store.get('active',[]).filter(k=>L[k]&&L[k].type!==T));
 const DATA={}, status={}, BYU=new Map();
 const VER=new URLSearchParams(location.search).get('v')||'';
-let UID=0, openMenu=null, tapWx=false, me=null, meMk=null, searchMk=null, pick=null, cardPlace=null;
+let UID=0, openMenu=null, tapWx=false, me=null, meMk=null, searchMk=null, searchPl=null, pick=null, cardPlace=null;
 const tools={};
 
 if (!window.maplibregl){
@@ -568,16 +569,39 @@ async function photonLayer(k,bb){
 
 // ---------- Ebenen laden ----------
 const LIM=250, queue=[], retry={}; let busy=false;
+// ---------- Plätze nur im Umkreis der Kartenmitte, weit herausgezoomt gar keine ----------
+const RAD={on:store.get('radOn',true), km:store.get('radKm',30), svc:store.get('svc','all'), power:store.get('qPower',false), cheap:store.get('qCheap',false)};
+let RADC=null;   // eingefrorene Umkreis-Mitte (beim Blättern durch die Plätze), sonst die Kartenmitte
+const radC=()=>RADC||map.getCenter();
+const SVC_LAYERS=new Set(['stell','cheap','camp','womopark']);
+const SVC_TAGS=['power_supply','drinking_water','water_point','sanitary_dump_station','toilets','shower'];
+const hasSvc=t=>SVC_TAGS.some(k=>t&&t[k]&&t[k]!=='no');
+const svcOk=(k,t)=>{ if (!SVC_LAYERS.has(k)) return true; t=t||{};
+  if (RAD.power&&!(t.power_supply&&t.power_supply!=='no')) return false;
+  if (RAD.cheap){ const p=priceEUR(t); if (p==null||p>15) return false; }
+  return RAD.svc==='all'||(RAD.svc==='with'?hasSvc(t):!hasSvc(t)); };
+// Punkte erst zeigen, wenn der Umkreis mindestens knapp die Hälfte der Kartenbreite ausfüllt
+function radVis(){ if (!RAD.on||!map) return true; if (RADC) return true; const b=map.getBounds(), c=map.getCenter(); return km([b.getWest(),c.lat],[b.getEast(),c.lat])<=RAD.km*2*2.2; }
+function radOk(lat,lon){ if (!RAD.on||!map) return true; const c=radC(); return km([c.lng,c.lat],[lon,lat])<=RAD.km; }
+const zoomOk=d=>map.getZoom()>=d.minZ&&radVis();
+// Ausschnitt, für den Daten gebraucht werden: Kartenausschnitt (+15 %), im Umkreis-Modus höchstens der Umkreis
+function wantBB(){
+  const b=map.getBounds(), dx=(b.getEast()-b.getWest())*.15, dy=(b.getNorth()-b.getSouth())*.15;
+  let bb=[b.getWest()-dx,b.getSouth()-dy,b.getEast()+dx,b.getNorth()+dy];
+  if (RAD.on){ const c=radC(), la=RAD.km*1.05/110.574, lo=RAD.km*1.05/(111.32*Math.cos(c.lat*Math.PI/180));
+    bb=[Math.max(bb[0],c.lng-lo),Math.max(bb[1],c.lat-la),Math.min(bb[2],c.lng+lo),Math.min(bb[3],c.lat+la)]; }
+  return bb;
+}
+const bbIn=(a,D)=>a[0]>=D[0]&&a[1]>=D[1]&&a[2]<=D[2]&&a[3]<=D[3];
 function want(k){ quick(k); if (!queue.includes(k)) queue.push(k); pump(); }
 // schnell zuerst: Kurzinfos von Photon (in Sekunden da), die vollständigen Daten von Overpass kommen danach
 const quickBusy={};
 async function quick(k){
-  const d=L[k]; if (!d||d.type!==P||quickBusy[k]||map.getZoom()<d.minZ||!phTags(d).length) return;
-  if (DATA[k]){ const b=map.getBounds(), D=DATA[k]; if (b.getWest()>=D.bb[0]&&b.getSouth()>=D.bb[1]&&b.getEast()<=D.bb[2]&&b.getNorth()<=D.bb[3]) return; }
+  const d=L[k]; if (!d||d.type!==P||quickBusy[k]||!zoomOk(d)||!phTags(d).length) return;
+  if (DATA[k]&&bbIn(wantBB(),DATA[k].bb)) return;
   quickBusy[k]=true;
   try{
-    const b=map.getBounds(), dx=(b.getEast()-b.getWest())*.15, dy=(b.getNorth()-b.getSouth())*.15;
-    const bb=[b.getWest()-dx,b.getSouth()-dy,b.getEast()+dx,b.getNorth()+dy];
+    const bb=wantBB();
     let lite=null; try{ lite=await photonLayer(k,bb); }catch(_){}
     if (!active.has(k)||!lite) return;
     // vollständige Daten für diesen Ausschnitt nicht überschreiben
@@ -594,8 +618,7 @@ async function pump(){ if (busy) return; busy=true;
   busy=false; }
 function needs(k){
   const D=DATA[k]; if (!D) return true;
-  const b=map.getBounds(), z=map.getZoom();
-  const inside=b.getWest()>=D.bb[0]&&b.getSouth()>=D.bb[1]&&b.getEast()<=D.bb[2]&&b.getNorth()<=D.bb[3];
+  const z=map.getZoom(), inside=bbIn(wantBB(),D.bb);
   return !inside || D.lite || (D.full && z>=D.z+1);
 }
 // Overpass-Filter wie ["amenity"="fuel"] oder ["shop"~"^(a|b)$"] im Gerät prüfen (für gebündelte Abfragen)
@@ -611,13 +634,12 @@ function fMatch(f,t){
 async function loadLayers(ks){
   const z=map.getZoom(), todo=[];
   for (const k of ks){ const d=L[k];
-    if (z<d.minZ){ status[k]='zoom'; continue; }
-    if (!needs(k)){ status[k]=DATA[k].items.length; continue; }
+    if (!zoomOk(d)){ status[k]='zoom'; continue; }
+    if (!needs(k)){ status[k]=shown(k); continue; }
     todo.push(k);
   }
   ui(); if (!todo.length) return;
-  const b=map.getBounds(), dx=(b.getEast()-b.getWest())*.15, dy=(b.getNorth()-b.getSouth())*.15;
-  const bb=[b.getWest()-dx,b.getSouth()-dy,b.getEast()+dx,b.getNorth()+dy];
+  const bb=wantBB();
   const bs=[bb[1],bb[0],bb[3],bb[2]].map(v=>v.toFixed(4)).join(',');
   const ql=`[out:json][timeout:${Math.min(40,20+5*todo.length)}];`+todo.map(k=>`(${L[k].q.map(f=>`nwr${f}(${bs});`).join('')});out center tags ${LIM};`).join('');
   todo.forEach(k=>{ if (!(DATA[k]&&DATA[k].lite&&DATA[k].items.length)) status[k]='load'; }); ui();
@@ -642,7 +664,7 @@ async function loadLayers(ks){
       if (!n && DATA[k]&&DATA[k].lite&&DATA[k].items.length){ items.forEach(it=>BYU.delete(it.u)); throw new Error('keine Daten von '+host(OVP[ovI])); }
       (DATA[k]?.items||[]).forEach(it=>BYU.delete(it.u));
       DATA[k]={items,bb,z,full:n>=LIM};
-      status[k]=items.length;
+      status[k]=shown(k);
       retry[k]=0;
     }catch(e){ status._err=e.message;
       // Ersatz: Kurzinfos über Photon, damit die Karte nicht leer bleibt
@@ -725,7 +747,7 @@ const TK_FRESH=30*60000;
 const inDE=(lon,lat)=>lon>5.8&&lon<15.1&&lat>47.2&&lat<55.1;
 function tkSoon(ms=400){ clearTimeout(tkTimer); tkTimer=setTimeout(tkLoad,ms); }
 async function tkLoad(){
-  if (!KEYS.tkKey||!map||!active.has('fuel')||map.getZoom()<L.fuel.minZ||tkBusy) return;
+  if (!KEYS.tkKey||!map||!active.has('fuel')||!zoomOk(L.fuel)||tkBusy) return;
   const c=map.getCenter(); if (!inDE(c.lng,c.lat)) return;
   const b=map.getBounds(), need=Math.max(km([c.lng,c.lat],[b.getEast(),b.getNorth()]),km([c.lng,c.lat],[b.getWest(),b.getSouth()]));
   const rad=Math.max(3,Math.min(25,Math.ceil(need*1.1))), now=Date.now();
@@ -786,12 +808,15 @@ function tkBadges(){
     map.addImage(id,x.getImageData(0,0,w,h),{pixelRatio:2,stretchX:[[16,32]],stretchY:[[14,20]],content:[10,7,38,27]});
   });
 }
+// Anzahl der Orte einer Ebene, die gerade zu sehen sind (Umkreis und Leistungen beachtet)
+function shown(k){ const D=DATA[k]; if (!D) return 0; if (!radVis()) return 'zoom'; return D.items.filter(it=>radOk(it.lat,it.lon)&&svcOk(k,it.t)).length; }
 function draw(){
   const src=map&&map.getSource('pois'); if (!src) return;
-  const fs=[];
+  const fs=[], vis=radVis();
   const tk=KEYS.tkKey&&active.has('fuel') ? tkMatch(DATA.fuel?DATA.fuel.items:[]) : null, min=tk?tkMin():0;
-  ORDER.forEach((k,o)=>{ if (!active.has(k)||!DATA[k]) return;
-    for (const it of DATA[k].items){ const p={k,u:it.u,o,n:it.t.name||'',pb:priceBadge(k,it.t)};
+  ORDER.forEach((k,o)=>{ if (!active.has(k)||!DATA[k]||!vis) return;
+    for (const it of DATA[k].items){ if (!radOk(it.lat,it.lon)||!svcOk(k,it.t)) continue;
+      const p={k,u:it.u,o,n:it.t.name||'',pb:priceBadge(k,it.t)};
       if (tk&&k==='fuel'&&it.tkId!=null) tkProps(TKS.get(it.tkId),p,min);
       if (k==='limits'){ const li=limitOf(it.t); if (!li.lv) continue; const useH=li.hl>=li.wl&&li.H>0;
         p.pr=useH?n1(li.H)+' m':n1(li.W)+' t'; p.pc=li.lv===2?4:2; p.ps=li.lv===2?0:1; }
@@ -799,7 +824,7 @@ function draw(){
   // Tankstellen mit Preisen, die in OpenStreetMap (noch) fehlen
   tkExtra=[];
   if (tk){ const o=ORDER.indexOf('fuel');
-    tk.fresh.forEach(s=>{ if (tk.used.has(s.id)) return; const it=tkItem(s); tkExtra.push(it);
+    tk.fresh.forEach(s=>{ if (tk.used.has(s.id)) return; const it=tkItem(s); tkExtra.push(it); if (!vis||!radOk(s.lat,s.lng)) return;
       const p={k:'fuel',u:it.u,o,n:s.brand||s.name||'',pb:''}; tkProps(s,p,min);
       fs.push({type:'Feature',geometry:{type:'Point',coordinates:[s.lng,s.lat]},properties:p}); }); }
   src.setData({type:'FeatureCollection',features:fs});
@@ -868,9 +893,18 @@ function stText(k){
   if (s==='load') return '…'; if (s==='zoom') return 'näher ran'; if (s==='err') return 'Fehler';
   return s==null?'':String(s);
 }
+// Schnellfilter vorne – Stellplätze und Camping an/aus, nur mit Strom, nur bis 15 €
+const QK=[['stell','Stellplätze','rv_hookup'],['camp','Camping','camping']];
+function quickChips(){
+  return QK.map(([k,t,ic])=>{ const on=active.has(k), st=on?stText(k):'';
+    return `<button class="chip glass qc${on?' on':''}" data-qk="${k}" aria-pressed="${on}"><span class="ms">${ic}</span>${t}${st?`<em>${esc(st)}</em>`:''}</button>`; }).join('')
+   +`<button class="chip glass qc${RAD.power?' on':''}" data-qf="power" aria-pressed="${RAD.power}"><span class="ms">bolt</span>Mit Strom</button>`
+   +`<button class="chip glass qc${RAD.cheap?' on':''}" data-qf="cheap" aria-pressed="${RAD.cheap}"><span class="ms">euro</span>bis 15 €</button>`
+   +(App.cmpCount&&App.cmpCount()?`<button class="chip glass qc cmp" data-qcmp><span class="ms">compare_arrows</span>Vergleich<em>${App.cmpCount()}</em></button>`:'');
+}
 function renderChips(){
-  const ks=[...ORDER,...Object.keys(L).filter(k=>L[k].type===R)].filter(k=>active.has(k));
-  setHTML($('#chips'),(ks.length>1?'<button class="chip glass all" data-all>Alle aus</button>':'')+ks.map(k=>{
+  const ks=[...ORDER,...Object.keys(L).filter(k=>L[k].type===R)].filter(k=>active.has(k)&&!QK.some(q=>q[0]===k));
+  setHTML($('#chips'),quickChips()+(ks.length>1?'<button class="chip glass all" data-all>Alle aus</button>':'')+ks.map(k=>{
     const d=L[k];
     return `<div class="chip glass" data-open="${d.m}"><span class="dot" style="background:${d.color}"><span class="ms">${d.icon}</span></span>${esc(short(d))}<em>${esc(stText(k))}</em><button class="x" data-x="${k}" aria-label="${esc(short(d))} ausschalten"><span class="ms">close</span></button></div>`;
   }).join(''));
@@ -892,6 +926,7 @@ function renderSheet(){
   const sh=$('#sheet'), sc=sh.querySelector('.body')?.scrollTop||0;
   let body='';
   const gs=GROUPS.filter(g=>g.m===m.id);
+  if (m.id==='plaetze'&&App.radBlock) body+=App.radBlock();
   if (m.id==='notfall') body+=`<section class="grp"><a class="sos" href="tel:112"><span class="ms">call</span><b>112</b><span>Notruf in ganz Europa</span></a><div class="nr">Polizei in Deutschland: <a href="tel:110">110</a></div></section>`;
   gs.forEach((g,gi)=>{
     body+=`<section class="grp"><h3>${g.t}</h3><div class="grid">`+g.items.map(([k])=>{
@@ -951,13 +986,16 @@ function openSheet(id){
   openMenu=id; panelSize($('#sheet'),'half'); renderSheet(); $('#sheet').classList.add('open'); ui(); $('#sheet .body').scrollTop=0;
 }
 function closeSheet(){ openMenu=null; $('#sheet').classList.remove('open'); ui(); }
-function openCard(html){ if (openMenu){ openMenu=null; $('#sheet').classList.remove('open'); renderBar(); } const c=$('#card'); if (!c.classList.contains('open')) panelSize(c,'half'); c.innerHTML=html; c.classList.add('open'); c.querySelector('.body')&&(c.querySelector('.body').scrollTop=0); }
-function closeCard(){ $('#card').classList.remove('open'); setSel(null); }
+function openCard(html){ if (searchMk) searchMk.remove(); if (openMenu){ openMenu=null; $('#sheet').classList.remove('open'); renderBar(); } const c=$('#card'); if (!c.classList.contains('open')) panelSize(c,'half'); c.innerHTML=html; c.classList.add('open'); c.querySelector('.body')&&(c.querySelector('.body').scrollTop=0); }
+function closeCard(){ $('#card').classList.remove('open'); setSel(null); if (searchMk) searchMk.remove(); searchPl=null; }
 function setSel(ll){ const s=map&&map.getSource('sel'); if (s) s.setData(ll?{type:'Feature',geometry:{type:'Point',coordinates:ll},properties:{}}:EMPTY); }
 
 $('#bar').addEventListener('click',e=>{ if (e.target.closest('[data-navi]')){ if (openMenu) closeSheet(); if (tools.route) tools.route(); return; } const b=e.target.closest('[data-m]'); if (b) openSheet(b.dataset.m); });
 $('#sheet').addEventListener('click',e=>{ if (e.target.closest('[data-close]')) return closeSheet(); const t=e.target.closest('[data-k]'); if (t) toggle(t.dataset.k); });
 $('#chips').addEventListener('click',e=>{
+  const qk=e.target.closest('[data-qk]'); if (qk){ toggle(qk.dataset.qk); return; }
+  const qf=e.target.closest('[data-qf]'); if (qf){ const f=qf.dataset.qf; App.radSet({[f]:!RAD[f]}); if (RAD[f]&&!active.has('stell')&&!active.has('camp')) toggle('stell'); return; }
+  if (e.target.closest('[data-qcmp]')){ if (App.cmpOpen) App.cmpOpen(); return; }
   const x=e.target.closest('[data-x]'); if (x){ toggle(x.dataset.x); return; }
   if (e.target.closest('[data-all]')){ allOff(); return; }
   const c=e.target.closest('[data-open]'); if (c && openMenu!==c.dataset.open) openSheet(c.dataset.open);
@@ -985,6 +1023,7 @@ function showPlace(pl){
   openCard(`<div class="chd"><span class="ic" style="background:#D32F2F"><span class="ms">location_on</span></span><h2>${esc(pl.name||'Gewählter Ort')}<small>${esc(pl.sub||'')}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
   <div class="body"><div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-act="wish"><span class="ms">favorite</span>Merken</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button>${pl.mark?'<button class="b3" data-act="near"><span class="ms">near_me</span>In der Nähe</button><button class="b3" data-act="mine"><span class="ms">add_location_alt</span>Platz eintragen</button>':''}</div>${pl.mark?'<p class="muted" style="margin:8px 2px 0">Lange auf die Karte drücken setzt einen neuen Punkt.</p>':''}</div>`);
   cardPlace=pl; setSel([pl.lon,pl.lat]);
+  if (pl===searchPl && searchMk) searchMk.addTo(map);
   if (App.cardExtras) App.cardExtras({lat:pl.lat,lon:pl.lon,k:'place',name:pl.name&&pl.name!=='Markierter Punkt'?pl.name:'Markierter Punkt',reopen:()=>showPlace(pl)});
 }
 
@@ -1036,7 +1075,7 @@ function showPoi(u){
   // Bilder (Wikipedia, Commons, Mapillary) – kommen nach, sobald geladen
   if (App.photosFor && !['fuel','wc','shop','food','ev','hosp','pharm','police'].includes(it.k)) App.photosFor($('#card .phx'),{lat:it.lat,lon:it.lon,t,k:it.k,id:it.id,name});
   if (App.cardExtras) App.cardExtras({lat:it.lat,lon:it.lon,k:it.k,name,reopen:()=>showPoi(u)});
-  cardPlace={lat:it.lat,lon:it.lon,name,kind:short(d),pre:{name,price:pr,feat,kind:it.k==='camp'?'camp':['park','womopark','rast','hof'].includes(it.k)?'park':['stell','cheap'].includes(it.k)?'stell':'sight'}};
+  cardPlace={lat:it.lat,lon:it.lon,name,kind:short(d),meta:{u,k:it.k,t,id:it.id},pre:{name,price:pr,feat,kind:it.k==='camp'?'camp':['park','womopark','rast','hof'].includes(it.k)?'park':['stell','cheap'].includes(it.k)?'stell':'sight'}};
   setSel([it.lon,it.lat]);
 }
 
@@ -1111,7 +1150,7 @@ function wxTapMode(){ tapWx=true; closeSheet(); toast('Tippe auf die Karte, um d
 
 // ---------- Suche (Photon) ----------
 let st, sreq=0;
-$('#q').addEventListener('input',()=>{ clearTimeout(st); const v=$('#q').value.trim(); if (v.length<3){ $('#results').hidden=true; return; } st=setTimeout(()=>search(v),350); });
+$('#q').addEventListener('input',()=>{ clearTimeout(st); const v=$('#q').value.trim(); if (v.length<3){ if (!(App.searchMemory&&App.searchMemory(v))) $('#results').hidden=true; return; } st=setTimeout(()=>search(v),350); });
 $('#q').addEventListener('keydown',e=>{ if (e.key==='Enter'){ const b=$('#results button'); if (b) b.click(); } if (e.key==='Escape'){ $('#results').hidden=true; } });
 async function search(v){
   const my=++sreq, c=map.getCenter();
@@ -1133,12 +1172,10 @@ async function search(v){
       const b=e.target.closest('[data-i]'); if (!b) return; const f=fs[+b.dataset.i];
       const [lo,la]=f.geometry.coordinates, ext=f.properties.extent;
       if (ext) map.fitBounds([[ext[0],ext[3]],[ext[2],ext[1]]],{padding:60,maxZoom:14,duration:900}); else map.flyTo({center:[lo,la],zoom:13});
-      if (!searchMk){ const el=document.createElement('div'); el.className='pin'; searchMk=new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,-4]}); }
-      searchMk.setLngLat([lo,la]).addTo(map);
       const pp=f.properties||{}, sub=[pp.street&&[pp.street,pp.housenumber].filter(Boolean).join(' '),pp.postcode,pp.city||pp.town||pp.village,pp.country].filter(Boolean).filter(x=>x!==pp.name).join(', ');
       $('#results').hidden=true; $('#q').blur();
-      if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:la,lon:lo,name:pp.name||sub,sub}); }
-      else showPlace({lat:la,lon:lo,name:pp.name||sub,sub}); };
+      if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:la,lon:lo,name:pp.name||sub,sub}); return; }
+      searchShow({lat:la,lon:lo,name:pp.name||sub,sub}); };
   }catch(e){ if (my===sreq){
     // ohne Netz: wenigstens die eigenen und eingelesenen Plätze
     const loc=App.localSearch?App.localSearch(v):[];
@@ -1149,6 +1186,17 @@ async function search(v){
       map.flyTo({center:[x.lon,x.lat],zoom:Math.max(map.getZoom(),14)}); x.open(); }; } }
 }
 
+
+// Stecknadel am Suchergebnis: Tipp öffnet die Ort-Karte wieder; schließt du die Karte, verschwindet sie
+function searchShow(pl){
+      if (!searchMk){ const el=document.createElement('div'); el.className='spin';
+        el.innerHTML='<svg viewBox="0 0 34 44" width="34" height="44"><path d="M17 43s14-14.6 14-26A14 14 0 0 0 3 17c0 11.4 14 26 14 26z" fill="#D32F2F" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="17" r="5.5" fill="#fff"/></svg>';
+        el.addEventListener('click',e=>{ e.stopPropagation(); if (searchPl) showPlace(searchPl); });
+        searchMk=new maplibregl.Marker({element:el,anchor:'bottom'}); }
+      searchPl=pl; searchMk.setLngLat([pl.lon,pl.lat]);
+      if (App.onSearchPick) App.onSearchPick(pl);
+      showPlace(searchPl);
+}
 // ---------- Standort ----------
 $('#loc').addEventListener('click',()=>{ toast('Standort wird gesucht …',1500); locate(true).catch(()=>{}); });
 
@@ -1208,12 +1256,14 @@ if (map){
   });
   let mt;
   map.on('moveend',()=>{
+    if (RAD.on||RAD.svc!=='all') draw();
     clearTimeout(mt);
     mt=setTimeout(()=>{
       const c=map.getCenter(); store.set('view',{c:[+c.lng.toFixed(4),+c.lat.toFixed(4)],z:+map.getZoom().toFixed(2),b:+map.getBearing().toFixed(1)});
       ORDER.forEach(k=>{ if (!active.has(k)) return;
-        if (map.getZoom()<L[k].minZ){ status[k]='zoom'; }
-        else if (needs(k) || status[k]==='zoom' || status[k]==='err') want(k); });
+        if (!zoomOk(L[k])){ status[k]='zoom'; }
+        else if (needs(k) || status[k]==='zoom' || status[k]==='err') want(k);
+        else if (DATA[k] && typeof status[k]!=='string') status[k]=shown(k); });
       if (active.has('fuel') && KEYS.tkKey){ draw(); tkSoon(); }
       ui();
     },650);
@@ -1241,11 +1291,11 @@ function pageClose(){ if ($('#page').hidden) return; $('#page').hidden=true; con
 $('#pgBack').addEventListener('click',pageClose);
 
 // Standort einmal holen (für Wetter, Notfall, Route)
-function locate(fly){
+function locate(fly,quiet){
   return new Promise((res,rej)=>{
     if (!navigator.geolocation){ toast('Standort ist auf diesem Gerät nicht verfügbar'); rej(new Error('kein GPS')); return; }
     navigator.geolocation.getCurrentPosition(p=>{ setMe([p.coords.longitude,p.coords.latitude]); if (fly) map.flyTo({center:me,zoom:Math.max(map.getZoom(),11)}); res(me); },
-      e=>{ toast('Standort nicht freigegeben – bitte erlauben'); rej(e); },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+      e=>{ if (!quiet) toast(e&&e.code===1?'Standort nicht freigegeben – bitte erlauben':'Kein Standort gefunden – bitte noch einmal versuchen'); rej(e); },{enableHighAccuracy:true,timeout:15000,maximumAge:quiet?300000:30000});
   });
 }
 function setMe(ll,heading){
@@ -1258,20 +1308,27 @@ function setMe(ll,heading){
 window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, KEYS, onBack:[], onStyle:[], mapPicker, WMO, wxTapMode, toggleRaster:k=>{ if (!active.has(k)) toggle(k); },
   get me(){ return me; }, get meMarker(){ return meMk; }, setMe, locate,
   overpass, styleId:()=>mapCfg.id, setStyleId:id=>setMapStyle(id),
+  RAD, hasSvc, radOk:(lat,lon)=>radVis()&&radOk(lat,lon), radVis,
+  radSet(o){ Object.assign(RAD,o); store.set('radOn',RAD.on); store.set('radKm',RAD.km); store.set('svc',RAD.svc); store.set('qPower',RAD.power); store.set('qCheap',RAD.cheap);
+    draw(); ORDER.forEach(k=>{ if (!active.has(k)) return; if (!zoomOk(L[k])) status[k]='zoom'; else if (needs(k)) want(k); else status[k]=shown(k); });
+    if (active.has('fuel')&&KEYS.tkKey) tkSoon(); ui(); App.onRad.forEach(f=>{ try{ f(); }catch(e){} }); },
+  onRad:[], radCenter:()=>{ const c=radC(); return {lat:c.lat,lon:c.lng}; },
+  radFreeze(c){ RADC=c?new maplibregl.LngLat(c.lon,c.lat):null; draw(); App.onRad.forEach(f=>{ try{ f(); }catch(e){} }); },
+  get cardPlace(){ return cardPlace; }, mapLabel:()=>{ const m=MAPS.find(x=>x[0]===mapCfg.id); return m?m[1]:mapCfg.id; }, version:VER, priceEUR, YES:v=>YES(v), searchShow:pl=>searchShow(pl), onSearchPick:null, searchMemory:null,
   openCard, closeCard, setSel, showPlace, weather, revGeo, aiPost, setPlace:pl=>{ cardPlace=pl; }, closeSheet:()=>{ if (openMenu) closeSheet(); },
   // Orte der eingeschalteten Ebenen in der Nähe der Kartenmitte (für den KI-Assistenten)
   nearby(n=40){ const c=map.getCenter(), out=[]; ORDER.forEach(k=>{ if (!active.has(k)||!DATA[k]) return; DATA[k].items.forEach(it=>out.push({name:it.t.name||'', kind:short(L[k]), km:km([c.lng,c.lat],[it.lon,it.lat]), lat:it.lat, lon:it.lon, price:priceEUR(it.t)})); });
     return out.filter(o=>o.name).sort((a,b)=>a.km-b.km).slice(0,n); },
   // Für den Assistenten: Ebene einschalten und warten, bis die Orte da sind
   async layerOn(k,ms=25000){ const d=L[k]; if (!d||d.type!==P) return [];
-    if (map.getZoom()<d.minZ) map.jumpTo({zoom:Math.max(d.minZ,11)});
+    if (!zoomOk(d)) map.jumpTo({zoom:Math.max(d.minZ,11)});
     if (!active.has(k)) toggle(k); else want(k);
     await sleep(600); const t0=Date.now();
     while(Date.now()-t0<ms){ const s=status[k]; if (typeof s==='number'||s==='err'||s==='zoom') break; await sleep(300); }
     return (DATA[k]&&DATA[k].items)||[]; },
   label:k=>L[k]?short(L[k]):k, priceEUR, showPoi, priceBadge,
   // alle geladenen Orte der eingeschalteten Ebenen (für Liste und Fadenkreuz)
-  allItems(){ const out=[]; ORDER.forEach(k=>{ if (active.has(k)&&DATA[k]) DATA[k].items.forEach(it=>out.push(it)); }); if (active.has('fuel')) tkExtra.forEach(it=>out.push(it)); return out; },
+  allItems(){ const out=[]; ORDER.forEach(k=>{ if (active.has(k)&&DATA[k]) DATA[k].items.forEach(it=>{ if (svcOk(k,it.t)) out.push(it); }); }); if (active.has('fuel')) tkExtra.forEach(it=>out.push(it)); return out; },
   layerInfo:k=>L[k]&&{label:short(L[k]),color:L[k].color,icon:L[k].icon,m:L[k].m,type:L[k].type},
   isActive:k=>active.has(k), status:k=>status[k], get cardOpen(){ return $('#card').classList.contains('open'); },
   openItem(u){ pageClose(); const it=BYU.get(u); if (!it) return false; map.flyTo({center:[it.lon,it.lat],zoom:Math.max(map.getZoom(),13)}); setTimeout(()=>showPoi(u),300); return true; },
@@ -1304,9 +1361,12 @@ ui();
 <script src="wetter.js"></script>
 <script src="navi/config.js"></script>
 <script src="rechtliches.js"></script>
+<script src="umkreis.js"></script>
 <script src="fremdapps.js"></script>
 <script src="umgebung.js"></script>
 <script src="schluessel.js"></script>
 <script src="schweben.js"></script>
+<script src="bedienung.js"></script>
+<script src="suche.js"></script>
 </body>
 </html>
