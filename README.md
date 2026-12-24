@@ -1,8 +1,15 @@
 # Camper App
 
-Eigene Android-App für Camper: eine große Karte, unten die Hauptmenüs
-(Plätze, Entdecken, Navi, Reise, Notfall). Jede Kachel schaltet eine
-Ebene auf der Karte ein oder aus, beliebig kombinierbar.
+App für Camper und Wohnmobil – kostenlos, ohne Anmeldung, ohne Werbung: eine große Karte, unten die Hauptmenüs
+(Plätze, Entdecken, Navi, Reise, Notfall). Jede Kachel schaltet eine Ebene auf der Karte ein oder aus, beliebig kombinierbar.
+
+**Herunterladen**
+- Android: [Camper-App.apk](https://github.com/Burkhard144/camper-app/releases/latest/download/Camper-App.apk) (neueste Version)
+- iPhone und Browser: <https://burkhard144.github.io/camper-app/> – in Safari öffnen → Teilen → „Zum Home-Bildschirm“
+
+Beide nutzen denselben Code (`app/src/main/assets/www`). Jeder Push auf `main` baut die APK (`.github/workflows/apk.yml`)
+und veröffentlicht die Web-Version auf GitHub Pages (`.github/workflows/pages.yml`, nur bei öffentlichem Repository).
+Der Signierschlüssel steht nicht im Repository: der Bau holt ihn aus den Secrets `KEYSTORE_BASE64` und `KEYSTORE_PASSWORD`.
 
 - Oberfläche: `app/src/main/assets/www/index.html` (läuft auch im Browser)
 - Kartenprogramm MapLibre GL und Schriften liegen in `www/vendor/`

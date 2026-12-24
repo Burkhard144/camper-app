@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Camper App</title>
 <meta name="theme-color" content="#4DB0FA">
+<!-- Web-Version (iPhone und Browser, GitHub Pages): als App auf den Startbildschirm legen; in der Android-App ohne Wirkung -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Camper App">
 <!-- Kartenprogramm und Schriften liegen in der App (vendor/), nichts wird von fremden Servern nachgeladen -->
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="vendor/fonts/fonts.css?v=symbole3">

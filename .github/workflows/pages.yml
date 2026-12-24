@@ -1,0 +1,53 @@
+name: Web-Version veröffentlichen (iPhone und Browser)
+
+# Veröffentlicht die Camper App als Web-App auf GitHub Pages: https://burkhard144.github.io/camper-app/
+# Gleicher Code wie die Android-App (app/src/main/assets/www), nichts wird von fremden Servern nachgeladen.
+# Einmalig nötig: Repository öffentlich und Einstellungen (Settings) → Pages → Quelle (Source): GitHub Actions.
+# Solange das Repository privat ist, wird nichts veröffentlicht.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Web-Version zusammenstellen
+        run: |
+          mkdir -p web-dist
+          cp -r app/src/main/assets/www/. web-dist/
+          if grep -Eq "unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com" web-dist/index.html web-dist/navi/index.html; then echo "Fehler: externe Bibliothek oder Schrift"; exit 1; fi
+          if grep -q "NAVI_KX" web-dist/navi/config.js; then echo "Fehler: Zugangsschlüssel in config.js"; exit 1; fi
+          touch web-dist/.nojekyll
+          echo "In Ordnung: $(find web-dist -type f | wc -l) Dateien"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web-dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Auf GitHub Pages veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4

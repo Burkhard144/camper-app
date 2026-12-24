@@ -11,6 +11,7 @@ function open() {
   <p>Die Camper App ist ein privates Projekt, unentgeltlich und ohne kommerzielle Absicht.</p>` : ''}
   <h3>Datenschutz</h3>
   <p>Die Camper App hat keinen eigenen Server, kein Benutzerkonto, keine Werbung, kein Tracking und keine Cookies. Der Herausgeber erhält keine Daten von dir.</p>
+  <p>Die Web-Version für iPhone und Browser liegt bei GitHub Pages (GitHub Inc., USA); beim Öffnen sieht GitHub technisch deine IP-Adresse. Die Android-App lädt von dort nichts.</p>
   <p><b>Nur auf deinem Handy gespeichert:</b> Fahrzeuge, Einstellungen, eigene Plätze mit Fotos und Bewertungen, Reisetagebuch mit Fotos, Pack- und Checklisten, Wunschliste, eigene Notrufnummern, das Notfallprofil, eingelesene Platzlisten, der Verlauf des Assistenten und – nur wenn du welche einträgst – eigene Schlüssel (KI, Karten, Spritpreise, Straßenansicht). Eine Sicherung landet nur dort, wo du sie im Teilen-Menü bzw. in Downloads ablegst. Du löschst alles, indem du die App-Daten löschst oder die App deinstallierst.</p>
   <p>Dein Standort wird auf dem Gerät verwendet. An einen Dienst geht nur, was für die jeweilige Funktion nötig ist – zum Beispiel der Kartenausschnitt für die Suche nach Plätzen oder der ungefähre Ort fürs Wetter. Dabei sehen die Dienste technisch deine IP-Adresse und die Anfrage:</p>
   <ul>

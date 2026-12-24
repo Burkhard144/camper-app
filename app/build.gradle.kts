@@ -5,8 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Passwort des Signierschlüssels (app/keystore/keystore.properties)
-val ks = Properties().also { p -> file("keystore/keystore.properties").inputStream().use { p.load(it) } }
+// Passwort des Signierschlüssels: beim Bau auf GitHub aus den Secrets (KEYSTORE_PASSWORD),
+// sonst aus app/keystore/keystore.properties (nur auf dem eigenen Rechner, nicht im Repository)
+val ks = Properties().also { p -> file("keystore/keystore.properties").takeIf { it.exists() }?.inputStream()?.use { p.load(it) } }
+val ksPass: String? = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() } ?: ks.getProperty("storePassword")
 
 // Jeder Bau auf GitHub zählt die Versionsnummer hoch, damit sich neue Versionen als Update installieren
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
@@ -23,14 +25,14 @@ android {
         versionName = "1.0.$runNumber"
     }
 
-    // Signierschlüssel liegt im (privaten) Repository unter app/keystore/ – immer derselbe Schlüssel,
-    // damit sich neue Versionen als Update installieren lassen
+    // Signierschlüssel app/keystore/camperapp.jks – kommt beim Bau aus dem Secret KEYSTORE_BASE64.
+    // Immer derselbe Schlüssel, damit sich neue Versionen als Update installieren lassen
     signingConfigs {
         create("release") {
             storeFile = file("keystore/camperapp.jks")
-            storePassword = ks.getProperty("storePassword")
-            keyAlias = ks.getProperty("keyAlias")
-            keyPassword = ks.getProperty("storePassword")
+            storePassword = ksPass
+            keyAlias = ks.getProperty("keyAlias") ?: "camperapp"
+            keyPassword = ksPass
         }
     }
 
