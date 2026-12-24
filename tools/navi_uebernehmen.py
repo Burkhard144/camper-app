@@ -10,7 +10,9 @@ Kopiert www/index.html und www/config.js nach app/src/main/assets/www/navi/ und 
   - Name „Camper App“
   - Anbindung: Ziel von der Camper-Karte übernehmen, Kachel „Camper-Karte“ im Menü, Android-Zurück-Taste
   - einzelne Neuerungen aus der WoMo Navi (tools/navi_extras.json) – derzeit leer, weil die Reise-Navi sie seit 1.1.9/1.1.10 selbst enthält
-  - ohne Fadenkreuz; schneller: „Unterwegs finden“ fragt Overpass gebündelt, doppelter Server (kumi = private.coffee) entfällt
+  - ohne Fadenkreuz; deutsche Kartenbeschriftung folgt der Einstellung der großen Camper-Karte
+  - Overpass gebündelt, doppelter Server (kumi = private.coffee) und Blau statt Grün: seit Reise-Navi 1.1.12 dort selbst
+    enthalten – solche Stellen werden übersprungen („schon in der Reise-Navi“)
 Jede Änderung wird geprüft; passt eine Stelle nicht mehr (weil sich die Reise-Navi geändert hat), bricht das Skript ab.
 Später erneut ausführen, um Verbesserungen aus der Reise-Navi zu übertragen.
 """
@@ -21,9 +23,13 @@ dst = pathlib.Path(__file__).resolve().parent.parent / 'app/src/main/assets/www/
 dst.mkdir(parents=True, exist_ok=True)
 html = (src / 'index.html').read_text(encoding='utf-8')
 
-def swap(pattern, repl, count=1, regex=False):
+def swap(pattern, repl, count=1, regex=False, done=None, optional=False):
     global html
+    if done and done in html:
+        print('schon in der Reise-Navi:', done[:60]); return
     n = len(re.findall(pattern, html)) if regex else html.count(pattern)
+    if n == 0 and optional:
+        return
     if n == 0 or (count and n != count):
         sys.exit(f'Fehler: Stelle nicht eindeutig gefunden ({n}×): {pattern[:80]}')
     html = re.sub(pattern, repl, html) if regex else html.replace(pattern, repl)
@@ -45,8 +51,9 @@ swap("  const el=$('#poiCross'), on=!$('#poiPanel').hidden && pois.length>0;",
      "  const el=$('#poiCross'), on=false;   // Camper App: Fadenkreuz im Navi-Teil abgeschaltet")
 # Schneller: private.coffee und kumi.systems sind derselbe Dienst – nur einmal fragen
 swap("  const n=SRV.overpass.length; let last='';",
-     "  const OV=SRV.overpass.filter(u=>!(/kumi\\.systems/.test(u)&&SRV.overpass.some(x=>/private\\.coffee/.test(x)))), n=OV.length; let last='';")
-swap("const r=await fetch(SRV.overpass[k],{method:'POST'", "const r=await fetch(OV[k],{method:'POST'")
+     "  const OV=SRV.overpass.filter(u=>!(/kumi\\.systems/.test(u)&&SRV.overpass.some(x=>/private\\.coffee/.test(x)))), n=OV.length; let last='';",
+     done="const OV=SRV.overpass.filter(")
+swap("const r=await fetch(SRV.overpass[k],{method:'POST'", "const r=await fetch(OV[k],{method:'POST'", done="fetch(OV[k],{method:'POST'")
 # Schneller: „Unterwegs finden“ fragt Overpass gebündelt (2 Abfragen statt einer je Kategorie)
 swap("""function overpassCat(k, ctx){
   if (!POI[k].f) return Promise.resolve(null);
@@ -72,15 +79,20 @@ function overpassCat(k, ctx){
   if (!POI[k].f) return Promise.resolve(null);
   const els = OVB.get(ctx.key+'|'+k) || overpass(catQuery(k,ctx),'quick').then(j=>j.elements||[]);
   return els.then(list=>sortItems(list.filter(el=>POI[k].test(el.tags||{})).map(el=>toItem(el,k,ctx)).filter(p=>p.ll[0]!=null && (!POI[k].filter || POI[k].filter(p.t))), ctx).slice(0,60)).catch(()=>null);
-}""")
-swap("  const queue=OV_PRIO.slice();\n", "  const queue=OV_PRIO.slice();\n  ovBatchStart(ctx);   // Camper App: Overpass gebündelt\n")
+}""", done="function ovBatchStart(ctx)")
+swap("  const queue=OV_PRIO.slice();\n", "  const queue=OV_PRIO.slice();\n  ovBatchStart(ctx);   // Camper App: Overpass gebündelt\n", done="  ovBatchStart(ctx);")
 
 # Blau statt Grün (Knöpfe „Los“, „Als Ziel“ usw.)
-swap('--go:#178049;', '--go:#1F7FDB;')
-swap('--go:#2fae6b;', '--go:#4DB0FA;', count=0)
-swap('#2bb06a', '#4DB0FA', count=0)
-swap('#178049', '#1F7FDB', count=0)
-swap('rgba(23,128,73,', 'rgba(21,93,166,', count=0)
+swap('--go:#178049;', '--go:#1F7FDB;', done='--go:#1F7FDB;')
+swap('--go:#2fae6b;', '--go:#4DB0FA;', count=0, optional=True)
+swap('#2bb06a', '#4DB0FA', count=0, optional=True)
+swap('#178049', '#1F7FDB', count=0, optional=True)
+swap('rgba(23,128,73,', 'rgba(21,93,166,', count=0, optional=True)
+
+# Deutsche Kartenbeschriftung: in der Camper App gilt die Einstellung der großen Karte („Kartenansicht“), der Schalter der Reise-Navi wird ausgeblendet
+swap("  let de = S.deNames !== false;",
+     "  let de = true; try { de = JSON.parse(localStorage.getItem('camper.mapStyle') || '{}').de !== false; } catch (e) {}   // Camper App: Einstellung der großen Karte")
+swap('<label class="toggle"><span>Kartenbeschriftung auf Deutsch<small>', '<label class="toggle" style="display:none"><span>Kartenbeschriftung auf Deutsch<small>')
 
 # Anbindung an die Camper App – am Ende des Hauptskripts (dort sind alle Funktionen der Navi erreichbar)
 GLUE = r"""
@@ -111,27 +123,7 @@ GLUE = r"""
     const wait = () => { if (pos || Date.now() - t0 > 8000) go(); else setTimeout(wait, 300); };
     if (map.loaded()) wait(); else map.once('load', wait);
   }
-  // Quellenangabe der Karte beim Fahren über die untere Navi-Leiste setzen (sonst verdeckt sie Ankunft/Dauer/Distanz)
-  const attrPos = () => {
-    const a = document.querySelector('.maplibregl-ctrl-bottom-right'), nb = document.getElementById('navBottom'); if (!a) return;
-    if (document.body.classList.contains('navmode') && nb && nb.getBoundingClientRect().height) a.style.bottom = Math.max(0, Math.round(innerHeight - nb.getBoundingClientRect().top + 6)) + 'px';
-    else a.style.bottom = '';
-  };
-  new MutationObserver(() => { attrPos(); setTimeout(attrPos, 350); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('resize', attrPos);
-  // Länder-, Orts- und Gewässernamen auf Deutsch – wie auf der Camper-Karte (dort unter „Kartenansicht“ abschaltbar)
-  const DE_NAME = ['coalesce', ['get', 'name:de'], ['get', 'name_de'], ['get', 'name:latin'], ['get', 'name']];
-  const deNames = () => {
-    let de = true; try { de = JSON.parse(localStorage.getItem('camper.mapStyle') || '{}').de !== false; } catch (e) {}
-    if (!de) return;
-    try { for (const l of map.getStyle().layers) {
-      if (l.type !== 'symbol' || !l['source-layer'] || !l.layout || !l.layout['text-field']) continue;
-      const tf = JSON.stringify(l.layout['text-field']);
-      if (/name/.test(tf) && !/ref|housenum/.test(tf)) map.setLayoutProperty(l.id, 'text-field', DE_NAME);
-    } } catch (e) {}
-  };
-  map.on('style.load', deNames);
-  try { if (map.isStyleLoaded()) deNames(); } catch (e) {}
+  // Quellenangabe beim Fahren und deutsche Kartenbeschriftung: seit Reise-Navi 1.1.9 bzw. 1.1.12 dort selbst enthalten
   // Android-Zurück-Taste: erst Fenster schließen, dann zurück zur Camper-Karte
   window.camperBack = () => {
     const vis = s => { const el = $(s); return !!el && !el.hidden; };

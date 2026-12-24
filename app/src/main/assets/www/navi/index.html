@@ -1195,6 +1195,7 @@ body.navmode #radarInfo{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 1
     <label class="toggle"><span>Entfernungen in Meilen<small>Für Großbritannien, sonst Kilometer</small></span><input id="setMiles" type="checkbox"></label>
     <label class="toggle"><span>Dunkle Karte<small>Gilt für die Ansicht „Standard“</small></span><input id="setDark" type="checkbox"></label>
     <label class="toggle"><span>Nachts automatisch dunkle Karte<small>Ab Sonnenuntergang dunkle Standard-Karte, morgens wieder deine Kartenansicht</small></span><input id="setAutoDark" type="checkbox"></label>
+    <label class="toggle" style="display:none"><span>Kartenbeschriftung auf Deutsch<small>Länder, Orte und Gewässer mit deutschem Namen, wo es einen gibt</small></span><input id="setDeNames" type="checkbox"></label>
     <label class="field">Pausen-Erinnerung<select id="setBreak"><option value="0">aus</option><option value="90">nach 1,5 Stunden</option><option value="120">nach 2 Stunden</option><option value="150">nach 2,5 Stunden</option><option value="180">nach 3 Stunden</option></select></label>
     <label class="field">Abend-Vorschlag: Stellplätze an der Strecke<select id="setEve"><option value="0">aus</option><option value="16">ab 16 Uhr</option><option value="17">ab 17 Uhr</option><option value="18">ab 18 Uhr</option><option value="19">ab 19 Uhr</option></select></label>
     <label class="toggle"><span>Norden immer oben<small>Sonst dreht sich die Karte in Fahrtrichtung</small></span><input id="setNorthUp" type="checkbox"></label>
@@ -1328,7 +1329,7 @@ const DEF = { name:'Mein Wohnmobil', height:3.10, width:2.30, length:8.0, weight
 const S = Object.assign({}, DEF, LS.get('navSettings', {}));
 delete S.vHost;   // Version 1.1.6 hatte ein Eingabefeld dafür
 if (!S.camsV2){ S.camsDE=true; S.camsV2=1; }
-if (S.earlyAnn===undefined) S.earlyAnn=true; if (S.heavyLim===undefined) S.heavyLim=true; if (!Array.isArray(S.myBlocks)) S.myBlocks=[];
+if (S.deNames===undefined) S.deNames=true; if (S.earlyAnn===undefined) S.earlyAnn=true; if (S.heavyLim===undefined) S.heavyLim=true; if (!Array.isArray(S.myBlocks)) S.myBlocks=[];
 // Fahrzeuge: das aktive Fahrzeug wird in S.height usw. gespiegelt
 const VKEYS=['name','height','width','length','weight','axle','vmax','fuel'];
 if (!S.carFuel) S.carFuel='e5';
@@ -1451,6 +1452,18 @@ if (NOKEYS){
 let viewT=0; map.on('moveend',()=>{ clearTimeout(viewT); viewT=setTimeout(()=>{ const c=map.getCenter(); LS.set('navView',{c:[+c.lng.toFixed(5),+c.lat.toFixed(5)], z:Math.min(15,+map.getZoom().toFixed(2))}); },800); });
 let mapReady=false;
 map.on('style.load', ()=>{ $('#mapyLogo').hidden = !curMode().startsWith('mapy'); addLayers(); try{ RADAR.added=0; radarApply(); }catch(_){} if (!mapReady){ mapReady=true; restoreActive(); } });
+// Kartenbeschriftung auf Deutsch: Länder-, Orts- und Gewässernamen mit name:de, wo vorhanden (abschaltbar in den Einstellungen)
+const DE_NAME = ['coalesce', ['get','name:de'], ['get','name_de'], ['get','name:latin'], ['get','name']];
+function deNames(){
+  let de = true; try { de = JSON.parse(localStorage.getItem('camper.mapStyle') || '{}').de !== false; } catch (e) {}   // Camper App: Einstellung der großen Karte
+  if (!de) return;
+  try{ for (const l of map.getStyle().layers){
+    if (l.type!=='symbol' || !l['source-layer'] || !l.layout || !l.layout['text-field']) continue;
+    const tf=JSON.stringify(l.layout['text-field']);
+    if (/name/.test(tf) && !/ref|housenum/.test(tf)) map.setLayoutProperty(l.id,'text-field',DE_NAME);
+  } }catch(e){}
+}
+map.on('style.load', deNames);
 // Sicherheitsnetz: fehlen Route & Co. nach einem Stilwechsel, wieder anlegen
 map.on('styledata', ()=>{ try{ if (map.isStyleLoaded() && !map.getSource('route')) addLayers(); }catch(e){} });
 
@@ -3091,7 +3104,7 @@ async function phCat(k, ctx){
   if (ctx.onRoute) list=list.filter(p=>p.off<=Math.max(1500,POI[k].r*1.5));
   return sortItems(list, ctx).slice(0,60);
 }
-// Camper App: Overpass gebündelt – statt einer Abfrage je Kategorie zwei für die ganze Übersicht.
+// Overpass gebündelt – statt einer Abfrage je Kategorie zwei für die ganze Übersicht.
 // Zuerst die Kategorien, die nur Overpass kennt (LPG, Stellplatz bis 15 €, WoMo-Parkplatz), danach die übrigen (Preise und Details zu den Photon-Treffern).
 const OVB=new Map();
 function ovBatchQuery(ks, ctx){
@@ -3150,7 +3163,7 @@ async function loadOverview(ctx, my){
   tkState.err=null;
   if (S.tkKey && catOn('fuel')) tankerkoenig(ctx.onRoute, ctx.here, ctx.ahead).then(tk=>{ if (tk && tk.length){ tk.forEach(p=>p.cat='fuel'); ov.fuelTk=tk; render(); } }).catch(e=>{ tkState.err=e.message||'Fehler'; render(); });
   const queue=OV_PRIO.slice();
-  ovBatchStart(ctx);   // Camper App: Overpass gebündelt
+  ovBatchStart(ctx);   // Overpass gebündelt
   const worker=async()=>{ while(queue.length){ const k=queue.shift(); if (my!==poiReq) return;
     try{ ov[k]=await fetchCat(k,ctx,list=>{ ov[k]=list; render(); }); }catch(e){ st.failed++; st.err=e.message; ov[k]=[]; }
     st.done++; render(); } };
@@ -4546,7 +4559,7 @@ window.addEventListener('online',()=>{ if (nav.on && !$('#navInfo').hidden){ nav
 
 // ---------- Einstellungen ----------
 const F={setCons:'cons',setName:'name',setHeight:'height',setWidth:'width',setLength:'length',setWeight:'weight',setAxle:'axle',setVmax:'vmax',setFuel:'fuel'};
-const T={setRadioBtn:'radioBtn',setAppFloat:'appFloat',setTones:'tones',setNorthUp:'northUp',setWeather:'weather',setCamsDE:'camsDE',setNarrow:'narrow',setFerry:'ferry',setToll:'toll',setMiles:'miles',setVoice:'voice',setDark:'dark',setAutoDark:'autoDark',setEarlyAnn:'earlyAnn',setHeavyLim:'heavyLim'};
+const T={setRadioBtn:'radioBtn',setAppFloat:'appFloat',setTones:'tones',setNorthUp:'northUp',setWeather:'weather',setCamsDE:'camsDE',setNarrow:'narrow',setFerry:'ferry',setToll:'toll',setMiles:'miles',setVoice:'voice',setDark:'dark',setAutoDark:'autoDark',setDeNames:'deNames',setEarlyAnn:'earlyAnn',setHeavyLim:'heavyLim'};
 let editVeh=null, editList=null;
 function formToVeh(){
   const v=editList.find(x=>x.id===editVeh); if(!v) return;
@@ -4674,7 +4687,9 @@ $('#btnSettingsDone').addEventListener('click',()=>{
   const m=parseFloat(String($('#setMargin').value).replace(',','.')); if (!isNaN(m)&&m>=0) S.margin=m;
   S.carFuel=$('#setCarFuel').value; saveKeys();
   { let v=$('#setSfsPkg').value.trim(); const m=v.match(/id=([\w.]+)/); if (m) v=m[1]; S.sfsPkg=/^[\w.]+$/.test(v)?v:''; }
+  const deOld=S.deNames;
   for (const id in T) S[T[id]]=$('#'+id).checked;
+  if (S.deNames!==deOld) curStyle='';   // Beschriftung geändert: Kartenstil neu laden
   { const x=parseFloat(String($('#setCarCons').value).replace(',','.')); S.carCons = x>0?x:0; const y=parseFloat(String($('#setFuelPrice').value).replace(',','.')); S.fuelPrice = y>0?y:0; fuelPriceCache=null; }
   S.breakMin=+$('#setBreak').value; S.eveH=+$('#setEve').value;
   save(); setMuteIcon(); updTruckLabel(); drawCams(); applyMapMode(); updCompass(); refreshWeather(true); radioLayout(); $('#settings').hidden=true;
@@ -5986,27 +6001,7 @@ if (EDITION==='freunde' && !S.vehSetDone) setTimeout(()=>{ $('#vehFirst').hidden
     const wait = () => { if (pos || Date.now() - t0 > 8000) go(); else setTimeout(wait, 300); };
     if (map.loaded()) wait(); else map.once('load', wait);
   }
-  // Quellenangabe der Karte beim Fahren über die untere Navi-Leiste setzen (sonst verdeckt sie Ankunft/Dauer/Distanz)
-  const attrPos = () => {
-    const a = document.querySelector('.maplibregl-ctrl-bottom-right'), nb = document.getElementById('navBottom'); if (!a) return;
-    if (document.body.classList.contains('navmode') && nb && nb.getBoundingClientRect().height) a.style.bottom = Math.max(0, Math.round(innerHeight - nb.getBoundingClientRect().top + 6)) + 'px';
-    else a.style.bottom = '';
-  };
-  new MutationObserver(() => { attrPos(); setTimeout(attrPos, 350); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('resize', attrPos);
-  // Länder-, Orts- und Gewässernamen auf Deutsch – wie auf der Camper-Karte (dort unter „Kartenansicht“ abschaltbar)
-  const DE_NAME = ['coalesce', ['get', 'name:de'], ['get', 'name_de'], ['get', 'name:latin'], ['get', 'name']];
-  const deNames = () => {
-    let de = true; try { de = JSON.parse(localStorage.getItem('camper.mapStyle') || '{}').de !== false; } catch (e) {}
-    if (!de) return;
-    try { for (const l of map.getStyle().layers) {
-      if (l.type !== 'symbol' || !l['source-layer'] || !l.layout || !l.layout['text-field']) continue;
-      const tf = JSON.stringify(l.layout['text-field']);
-      if (/name/.test(tf) && !/ref|housenum/.test(tf)) map.setLayoutProperty(l.id, 'text-field', DE_NAME);
-    } } catch (e) {}
-  };
-  map.on('style.load', deNames);
-  try { if (map.isStyleLoaded()) deNames(); } catch (e) {}
+  // Quellenangabe beim Fahren und deutsche Kartenbeschriftung: seit Reise-Navi 1.1.9 bzw. 1.1.12 dort selbst enthalten
   // Android-Zurück-Taste: erst Fenster schließen, dann zurück zur Camper-Karte
   window.camperBack = () => {
     const vis = s => { const el = $(s); return !!el && !el.hidden; };
