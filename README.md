@@ -42,6 +42,8 @@ die Camper App behält ihren Navi-Teil):
   Platz-Check in der Ort-Karte (Zufahrt der letzten 3 km für das eigene Fahrzeug über Valhalla + OSM, Nacht-Wetter mit DWD-Warnungen,
   Gelände aus dem Höhenmodell, Lärm); „Beste Plätze für heute“ (Plätze → Übernachten oder Mehr) mit Top 3 und Begründung;
   Autarkie-Rechner (Reise → Unterwegs) mit nächster Ver-/Entsorgung, Wasserstelle und Gas; alles ohne Schlüssel
+- **Was die App kann** (Reise → Daten, `www/ueberblick.js`): alle Funktionen auf einer Seite, neue mit „Neu“ markiert –
+  gleicher Inhalt wie die Info-Mail für Tester; bei neuen Funktionen dort ergänzen
 - **Symbole**: Wohnmobil statt Wohnwagen, Toilette für Entsorgung, weitere Listensymbole (`tools/symbole.py`)
 - **Eigene Schlüssel** (freiwillig, Kartenansicht → „Eigene Schlüssel“, `www/schluessel.js`): MapTiler (mehr Karten, scharfes
   Luftbild), Mapy.com, Tankerkönig (Spritpreise), Mapillary (Straßenansicht). Die App enthält selbst keinen Schlüssel;
