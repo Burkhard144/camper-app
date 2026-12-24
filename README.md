@@ -38,6 +38,10 @@ die Camper App behält ihren Navi-Teil):
   Mit Strom, bis 15 €); Ort-Karte mit Leistungen auf einen Blick, Blättern ‹ › und „Fotos, Details & mehr“; Vergleich von bis zu
   4 Plätzen („Navi“ plant die Route im eingebauten Navi); Einstellungen an einer Stelle (Mehr oder Reise → Daten, mit „Eigene
   Schlüssel“); Suche mit Gedächtnis und Sprachsuche; Nachtmodus; große Wikimedia-Fotos; OV2-Zeichensatz und Umlaut-Reparatur
+- **Platz-Check, Beste Plätze, Autarkie** (aus Camper Burkhard 1.0.23, `www/platzcheck.js`, `www/bestplatz.js`, `www/autarkie.js`):
+  Platz-Check in der Ort-Karte (Zufahrt der letzten 3 km für das eigene Fahrzeug über Valhalla + OSM, Nacht-Wetter mit DWD-Warnungen,
+  Gelände aus dem Höhenmodell, Lärm); „Beste Plätze für heute“ (Plätze → Übernachten oder Mehr) mit Top 3 und Begründung;
+  Autarkie-Rechner (Reise → Unterwegs) mit nächster Ver-/Entsorgung, Wasserstelle und Gas; alles ohne Schlüssel
 - **Symbole**: Wohnmobil statt Wohnwagen, Toilette für Entsorgung, weitere Listensymbole (`tools/symbole.py`)
 - **Eigene Schlüssel** (freiwillig, Kartenansicht → „Eigene Schlüssel“, `www/schluessel.js`): MapTiler (mehr Karten, scharfes
   Luftbild), Mapy.com, Tankerkönig (Spritpreise), Mapillary (Straßenansicht). Die App enthält selbst keinen Schlüssel;

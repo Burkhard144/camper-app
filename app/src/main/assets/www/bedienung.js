@@ -109,6 +109,8 @@ function enhance() {
   const row = `${price != null && isFinite(price) ? `<span class="gpr">${prTxt(price)}</span>` : ''}${dist != null ? `<span class="gdi"><span class="ms">near_me</span>${kmTxt(dist)} von dir</span>` : ''}
     ${PG && PG.list.length > 1 ? `<span class="gpg"><button class="b3" data-pg="-1" aria-label="Voriger Platz"><span class="ms">chevron_left</span></button>${idx + 1}/${PG.list.length}<button class="b3" data-pg="1" aria-label="Nächster Platz"><span class="ms">chevron_right</span></button></span>` : ''}`;
   body.insertAdjacentHTML('afterbegin', `<div class="glance">${svcRow(meta)}<div class="grow">${row}</div></div>`);
+  // Platz-Check (Zufahrt, Nacht, Gelände, Lärm) für Übernachtungsplätze und beliebige Orte, nicht für Sehenswürdigkeiten
+  if (A.pcButton && pl.kind !== 'Wikipedia' && (!meta || famOf(k) === 'plaetze' || SVC_K.has(k))) A.pcButton(body, pl);
   // Vergleich-Knopf
   const acts = body.querySelector('.acts');
   if (meta && (SVC_K.has(k) || String(k).startsWith('imp:') || k === 'mine' || famOf(k) === 'plaetze')) {
@@ -161,6 +163,16 @@ let cands = store.get('cands', []);
 const cid = pl => (pl.meta && pl.meta.id) || `${(+pl.lat).toFixed(5)},${(+pl.lon).toFixed(5)}`;
 const saveC = () => { store.set('cands', cands); A.ui(); };
 A.cmpCount = () => cands.length;
+// geladenen Ort zu einem Vergleichs-Eintrag finden (interne Nummern ändern sich beim Nachladen)
+const findLive = c => A.allItems().find(it => it.k === c.k && ((c.id && it.id && String(it.id) === String(c.id)) || (Math.abs(it.lat - c.lat) < 1e-5 && Math.abs(it.lon - c.lon) < 1e-5)));
+A.findLive = findLive;
+// von außen (z. B. „Beste Plätze“) einen Platz in den Vergleich legen
+A.cmpAddItem = c => {
+  if (cands.find(x => x.id === c.id)) { toast('Schon im Vergleich', 1800); return true; }
+  if (cands.length >= 4) { toast('Höchstens 4 Plätze – erst oben unter „Vergleich“ einen entfernen', 3200); return false; }
+  const t = {}; if (c.t) ['power_supply', 'drinking_water', 'water_point', 'sanitary_dump_station', 'toilets', 'shower', 'fee', 'charge', 'charge:motorhome', 'capacity', 'capacity:motorhome'].forEach(k => { if (c.t[k] != null) t[k] = c.t[k]; });
+  cands.push({ ...c, t: c.t ? t : null }); saveC(); toast(`${cands.length} ${cands.length === 1 ? 'Platz' : 'Plätze'} im Vergleich – oben „Vergleich“ antippen`, 2600); return true;
+};
 function cmpToggle(btn) {
   const pl = A.cardPlace; if (!pl) return; const id = cid(pl), i = cands.findIndex(x => x.id === id);
   if (i >= 0) { cands.splice(i, 1); saveC(); btn.classList.remove('on'); btn.lastChild.textContent = 'Vergleichen'; toast('Aus dem Vergleich genommen', 1800); return; }
@@ -202,7 +214,7 @@ A.cmpOpen = () => {
   body.onclick = async e => {
     const n = e.target.closest('[data-cnav]'); if (n) { const c = cands[+n.dataset.cnav]; A.routeTo({ lat: c.lat, lon: c.lon, name: c.name }); return; }
     const m = e.target.closest('[data-cmap]'); if (m) { const c = cands[+m.dataset.cmap]; A.page.close(); map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), 13) });
-      setTimeout(() => { if (c.u != null && A.allItems().some(x => x.u === c.u)) A.showPoi(c.u); else if (c.mine && A.showMine) A.showMine(c.mine); else A.showPlace({ lat: c.lat, lon: c.lon, name: c.name, sub: c.kind }); }, 400); return; }
+      setTimeout(() => { const it = c.u != null ? findLive(c) : null; if (it) A.showPoi(it.u); else if (c.mine && A.showMine) A.showMine(c.mine); else A.showPlace({ lat: c.lat, lon: c.lon, name: c.name, sub: c.kind }); }, 400); return; }
     const d = e.target.closest('[data-cdel]'); if (d) { cands.splice(+d.dataset.cdel, 1); saveC(); render(); return; }
     if (e.target.closest('[data-cclear]')) { cands = []; saveC(); render(); return; }
     if (e.target.closest('[data-cnoise]') && A.noiseCheck) {

@@ -109,6 +109,7 @@ const dial = $('#dial'), menu = $('#dialMenu'), more = $('#fabMore'), loc = $('#
 loc.classList.add('glass'); dial.appendChild(loc);
 const ITEMS = [
   ['search', 'search', 'Suche', () => searchOut()],
+  ['best', 'emoji_events', 'Beste Plätze', () => { if (A.tools.best) A.tools.best(); }],
   ['maps', 'layers', 'Karten', () => $('#mapsBtn').click()],
   ['list', 'format_list_bulleted', 'Liste', () => $('#fabList').click()],
   ['cross', 'point_scan', 'Fadenkreuz', () => $('#fabCross').click()],

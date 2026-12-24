@@ -44,6 +44,8 @@ function open() {
     <li>Satellitenbild: ${L('https://cloudless.eox.at', 'EOxCloudless')} by EOX IT Services GmbH (Contains modified Copernicus Sentinel data), frei für nicht-kommerzielle Nutzung (CC BY-NC-SA 4.0)</li>
     <li>Wetter: ${L('https://open-meteo.com', 'Open-Meteo.com')} (CC BY 4.0) · Luft und Pollen: Copernicus Atmosphere Monitoring Service (CAMS) über Open-Meteo</li>
     <li>Unwetterwarnungen: Deutscher Wetterdienst (Open Data), abgerufen über ${L('https://brightsky.dev', 'Bright Sky')}</li>
+    <li>Zufahrts-Check: Routen von ${L('https://valhalla1.openstreetmap.de', 'Valhalla')} (FOSSGIS e. V.), Prüfung mit ${L('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}-Daten</li>
+    <li>Gelände: Höhenmodell ${L('https://registry.opendata.aws/terrain-tiles/', 'Terrain Tiles')} (Mapzen, Amazon Web Services; Quellen u. a. SRTM, EU-DEM, ETOPO1)</li>
     <li>Regenradar: ${L('https://www.rainviewer.com', 'Weather data by RainViewer')} (frei für private, nicht-kommerzielle Nutzung)</li>
     <li>Rad- und Wanderwege: ${L('https://waymarkedtrails.org', 'Waymarked Trails')}, Daten © OpenStreetMap-Mitwirkende</li>
     <li>Suche: ${L('https://photon.komoot.io', 'Photon')} (komoot) · Ferien und Feiertage: ${L('https://www.openholidaysapi.org', 'OpenHolidays API')}</li>

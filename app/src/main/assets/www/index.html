@@ -242,6 +242,7 @@ const P='poi',R='raster',T='tool';
 // [Schlüssel, Name, Symbol, Farbe, Art, Overpass-Filter | Ebene | Aktion, ab Zoom, Zusatzfilter]
 const GROUPS=[
  {m:'plaetze',t:'Übernachten',items:[
+  ['best','Beste Plätze für heute','emoji_events','#E65100',T],
   ['stell','Stellplätze','rv_hookup','#1565C0',P,['["tourism"="caravan_site"]'],7],
   ['cheap','Stellplätze bis 15 €','euro','#F59E0B',P,['["tourism"="caravan_site"]'],7,t=>{const v=priceEUR(t);return v!=null&&v<=15}],
   ['camp','Campingplätze','camping','#3949AB',P,['["tourism"="camp_site"]'],7],
@@ -289,7 +290,7 @@ const GROUPS=[
   ['wxhere','Wetter hier','partly_cloudy_day','#F59E0B',T,()=>wxHere()],['wxtap','Wetter am Ort','touch_app','#155DA6',T,()=>wxTapMode()],
   ['radar','Regenradar','radar','#1F7FDB',R,'radar']]},
  {m:'reise',t:'Unterwegs',items:[
-  ['pack','Packliste','luggage','#6D4C41',T],['check','Abfahrts-Checkliste','checklist','#1565C0',T],
+  ['autark','Autarkie','battery_charging_full','#2490EC',T],['pack','Packliste','luggage','#6D4C41',T],['check','Abfahrts-Checkliste','checklist','#1565C0',T],
   ['level','Nivellieren','straighten','#0288D1',T],['diary','Reise­tagebuch','menu_book','#AD1457',T],
   ['lang','Sprachhilfe','translate','#5E35B1',T],['manual','Reparatur-Handbuch','handyman','#37474F',T]]},
  {m:'reise',t:'Rechner & Erinnerungen',items:[
@@ -1364,6 +1365,9 @@ ui();
 <script src="umkreis.js"></script>
 <script src="fremdapps.js"></script>
 <script src="umgebung.js"></script>
+<script src="platzcheck.js"></script>
+<script src="bestplatz.js"></script>
+<script src="autarkie.js"></script>
 <script src="schluessel.js"></script>
 <script src="schweben.js"></script>
 <script src="bedienung.js"></script>
