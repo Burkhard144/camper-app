@@ -4,7 +4,7 @@
 
 Aufruf:  python3 tools/navi_uebernehmen.py <Pfad zum Reise-Navi-Projekt>
 
-Kopiert www/index.html und www/config.js nach app/src/main/assets/www/navi/ und passt die Kopie an:
+Kopiert www/index.html, www/config.js und www/geschichten.js nach app/src/main/assets/www/navi/ und passt die Kopie an:
   - Kartenprogramm und Schriften aus ../vendor/ (nichts von fremden Servern)
   - Farben: Blau statt Grün
   - Name „Camper App“
@@ -156,4 +156,7 @@ if "window.NAVI_APPNAME = 'Reise Navi';" not in cfg:
 cfg = cfg.replace("window.NAVI_APPNAME = 'Reise Navi';", "window.NAVI_APPNAME = 'Camper App';")
 cfg = cfg.replace('// Reise Navi – Ausgabe zum Weitergeben', '// Camper App (Navi-Teil, Kopie der Reise Navi) – Ausgabe zum Weitergeben')
 (dst / 'config.js').write_text(cfg, encoding='utf-8')
+# Ortsgeschichten-Baustein: unverändert übernehmen (nutzt auch die große Camper-Karte)
+if (src / 'geschichten.js').exists():
+    (dst / 'geschichten.js').write_text((src / 'geschichten.js').read_text(encoding='utf-8'), encoding='utf-8')
 print('Navi übernommen →', dst)

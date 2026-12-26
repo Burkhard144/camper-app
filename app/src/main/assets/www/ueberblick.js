@@ -2,7 +2,7 @@
 // Gleicher Inhalt wie die Info-Mail für Tester. Bei neuen Funktionen hier ergänzen und NEU_SEIT anpassen.
 (() => {
 const A = window.App, { esc } = A;
-const NEU_SEIT = '1.0.21';
+const NEU_SEIT = '1.0.31';
 // [Name, Beschreibung, wo zu finden, neu?]
 const S = [
   ['map', 'Karte & Bedienung', [
@@ -20,6 +20,7 @@ const S = [
     ['Beste Plätze für heute', 'Die 3 besten Übernachtungsplätze in der Nähe mit Begründung', 'Plätze → Übernachten oder Mehr', 1],
     ['Vergleich', 'Bis zu 4 Plätze nebeneinander: Entfernung, Preis, Leistungen, auf Wunsch Lärm-Check; das Beste je Zeile blau', 'Ort-Karte → Vergleichen', 1],
     ['Rund um den Ort', 'Bilder (Wikipedia, Wikimedia, OpenStreetMap), Luftbild, Lärm-Check (Autobahn, Bahn, Flughafen in der Nähe), Sehenswertes, Öffnen in park4night oder Search for Sites', 'Ort-Karte → Fotos, Details & mehr', 1],
+    ['Ortsgeschichten', '„Erzähl mir was“: Reiseführer (Wikivoyage), Geschichte und Sehenswertes (Wikipedia), alte Sagen (Wikisource) und „Wussten Sie schon?“ (Wikidata) zum Ort, zum Lesen und Vorlesen, immer mit Quelle', 'Ort-Karte → Ortsgeschichten', 1],
     ['Meine Plätze', 'Eigene Plätze eintragen, bewerten, mit Fotos', 'Plätze → Eigene Plätze'],
     ['Platzlisten einlesen', 'TomTom (OV2), Garmin (CSV), GPX, KML/KMZ und ZIP; je Liste Farbe und Symbol, doppelte Plätze werden zusammengefasst', 'Meine Plätze', 1],
   ]],
@@ -32,7 +33,8 @@ const S = [
   ['navigation', 'Navi', [
     ['Navigation fürs Wohnmobil', 'Route nach deinen Fahrzeugmaßen (Höhe, Breite, Länge, Gewicht), Sprachansagen, Verkehrsmeldungen, Maut und Fähren meiden, GPX-Routen', 'Navi in der unteren Leiste'],
     ['Warnungen unterwegs', 'Hindernis voraus mit Umfahrungsangebot, Engstellen, Glättegefahr entlang der Route, Stau-Umfahrung mit Rückfrage (ja/nein per Sprache), Tempolimit nach Gewicht, Hinweise an der Grenze, Parken am Ziel'],
-    ['Sprachbefehle', 'Zum Beispiel „Wann sind wir da?“, „Wie lange noch?“, Radio und Lautstärke'],
+    ['Ortsgeschichten unterwegs', 'Erzählt während der Fahrt etwa alle 15, 30 oder 60 Minuten von Burgen, Orten und Sagen an der Strecke – nie kurz vor einer Abbiegung; auch per Sprache „Erzähl mir was“', 'Navi → Einstellungen → Ansagen & Töne', 1],
+    ['Sprachbefehle', 'Zum Beispiel „Wann sind wir da?“, „Wie lange noch?“, „Erzähl mir was“, Radio und Lautstärke'],
     ['Unterwegs finden', 'Tanken, Gas, Einkaufen, Sehenswertes, Stell- und Campingplätze entlang der Route'],
   ]],
   ['luggage', 'Reise', [

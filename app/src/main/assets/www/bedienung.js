@@ -117,12 +117,12 @@ function enhance() {
     const inC = !!cands.find(x => x.id === cid(pl));
     acts.insertAdjacentHTML('beforeend', `<button class="b3${inC ? ' on' : ''}" data-cmpadd><span class="ms">compare_arrows</span>${inC ? 'Im Vergleich' : 'Vergleichen'}</button>`);
   }
-  // alles außer Preisen (Tankstelle) und Knöpfen in „Mehr“ verpacken
+  // alles außer Preisen (Tankstelle), Knöpfen und Ortsgeschichten in „Mehr“ verpacken
   const more = document.createElement('div'); more.className = 'cmore';
-  [...body.children].forEach(el => { if (!el.matches('.glance,.tkp,.acts')) more.appendChild(el); });
+  [...body.children].forEach(el => { if (!el.matches('.glance,.tkp,.acts,.story')) more.appendChild(el); });
   if (more.children.length) {
     const open = !!store.get('cardMore', false);
-    acts.insertAdjacentHTML('afterend', `<button class="b3 morebtn${open ? ' on' : ''}" data-more aria-expanded="${open}">Fotos, Details &amp; mehr<span class="ms">expand_more</span></button>`);
+    (body.querySelector(':scope > .story') || acts).insertAdjacentHTML('afterend', `<button class="b3 morebtn${open ? ' on' : ''}" data-more aria-expanded="${open}">Fotos, Details &amp; mehr<span class="ms">expand_more</span></button>`);
     more.hidden = !open; body.appendChild(more);
   }
 }

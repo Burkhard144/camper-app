@@ -38,6 +38,7 @@ die Camper App behält ihren Navi-Teil):
   Symbol und Abzeichen T/G, doppelte Plätze zusammenfassen, in der Suche und in „In der Nähe“
 - **Höhen & Gewichte** und **Günstig tanken** (Entdecken → Für dein Fahrzeug), **Wikipedia in der Nähe**
 - **Sicherung** (Reise → Daten, `www/sicherung.js`): alle Daten in eine Datei, auf Google Drive oder in Downloads, und zurückholen
+- **Ortsgeschichten** in der Ort-Karte (`www/ortsgeschichten.js`, Daten und Vorleser aus `www/navi/geschichten.js`): „Erzähl mir was“ mit Reiseführer (Wikivoyage), Geschichte und Sehenswertem (Wikipedia), Sagen (Wikisource) und Fakten (Wikidata), immer mit Quelle; im Navi auf Wunsch unterwegs
 - **Ort-Karte**: Bilder aus Wikipedia/Commons/OSM (`www/bilder.js`), „Rund um den Ort“ mit Luftbild, Lärm-Check, Sehenswertes
   und park4night/Search for Sites (`www/umgebung.js`, `www/fremdapps.js`)
 - **Stand Camper Burkhard 1.0.22** (`www/umkreis.js`, `www/bedienung.js`, `www/suche.js`): rechts nur Standort (mit Kompass) und
