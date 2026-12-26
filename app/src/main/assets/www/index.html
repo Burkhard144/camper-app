@@ -307,6 +307,7 @@ const GROUPS=[
  {m:'reise',t:'Daten',items:[
   ['about','Was die App kann','info','#2490EC',T],['settings','Einstellungen','settings','#1F7FDB',T],['backup','Sicherung','cloud_upload','#155DA6',T]]},
  {m:'notfall',t:'In der Nähe',items:[
+  ['panne','Panne – Hilfe holen','car_repair','#E65100',T],
   ['hosp','Krankenhäuser','local_hospital','#D32F2F',P,['["amenity"="hospital"]'],8],
   ['pharm','Apotheken','local_pharmacy','#E53935',P,['["amenity"="pharmacy"]'],11],
   ['police','Polizei','local_police','#283593',P,['["amenity"="police"]'],10]]},
@@ -967,7 +968,7 @@ function renderSheet(){
   let body='';
   const gs=GROUPS.filter(g=>g.m===m.id);
   if (m.id==='plaetze'&&App.radBlock) body+=App.radBlock();
-  if (m.id==='notfall') body+=`<section class="grp"><a class="sos" href="tel:112"><span class="ms">call</span><b>112</b><span>Notruf in ganz Europa</span></a><div class="nr">Polizei in Deutschland: <a href="tel:110">110</a></div></section>`;
+  if (m.id==='notfall') body+=`<section class="grp"><a class="sos" href="tel:112"><span class="ms">call</span><b>112</b><span>Notruf in ganz Europa</span></a><div class="nr">Polizei in Deutschland: <a href="tel:110">110</a></div>${App.panneButton?App.panneButton():''}</section>`;
   gs.forEach((g,gi)=>{
     body+=`<section class="grp"><h3>${g.t}</h3><div class="grid">`+g.items.map(([k])=>{
       const d=L[k], on=active.has(k), soon=d.type===T&&!d.a&&!tools[k];
@@ -1406,6 +1407,11 @@ ui();
 <script src="umgebung.js"></script>
 <script src="navi/geschichten.js"></script>
 <script src="ortsgeschichten.js"></script>
+<script src="navi/panne.js"></script>
+<script src="navi/netz.js"></script>
+<script src="pannenhilfe.js"></script>
+<script src="netzcheck.js"></script>
+<script src="gassi.js"></script>
 <script src="platzcheck.js"></script>
 <script src="bestplatz.js"></script>
 <script src="autarkie.js"></script>
