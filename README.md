@@ -39,6 +39,8 @@ die Camper App behält ihren Navi-Teil):
 - **Höhen & Gewichte** und **Günstig tanken** (Entdecken → Für dein Fahrzeug), **Wikipedia in der Nähe**
 - **Sicherung** (Reise → Daten, `www/sicherung.js`): alle Daten in eine Datei, auf Google Drive oder in Downloads, und zurückholen
 - **Ortsgeschichten** in der Ort-Karte (`www/ortsgeschichten.js`, Daten und Vorleser aus `www/navi/geschichten.js`): „Erzähl mir was“ mit Reiseführer (Wikivoyage), Geschichte und Sehenswertem (Wikipedia), Sagen (Wikisource) und Fakten (Wikidata), immer mit Quelle; im Navi auf Wunsch unterwegs
+- **Preise** (`www/preise.js`, aus Camper Burkhard 1.0.31): eigener Preis in der Ort-Karte (pro Nacht, kostenlos, Strom €/kWh, mit Datum) → OpenStreetMap → bei Listen der Preis aus Name/Beschreibung → Preis und Ausstattung eines OpenStreetMap-Platzes höchstens 150 m daneben; Herkunft steht immer dabei, zählt für „bis 15 €“, Vergleichen und Beste Plätze
+- **Kartensymbole** in der Übersicht 1,5-fach groß, beim Hineinzoomen kleiner bis zur alten Größe, doppelt fein gezeichnet – auch für eingelesene Listen und eigene Plätze (aus Camper Burkhard 1.0.33/1.0.34)
 - **Panne – Hilfe holen** unter Notfall (`www/pannenhilfe.js`, Daten aus `www/navi/panne.js`): Ort mit Autobahn, Fahrtrichtung, Anschlussstellen und Kilometer, Pannen-Zettel mit Fahrzeugmaßen zum Teilen, Abschleppdienste und Werkstätten
 - **Netz & Starlink** in der Ort-Karte (`www/netzcheck.js`, `www/navi/netz.js`): eigene Messungen (Android), Bewertung, Starlink-Sicht nach Norden aus Höhendaten
 - **Gassi-Runde** ab dem Platz (`www/gassi.js`): Rundweg durchs Grüne mit Wasserstellen, Mülleimern, Warnung vor Hauptstraßen

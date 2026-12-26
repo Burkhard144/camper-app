@@ -48,15 +48,15 @@ let clickDone = false;
 function ensureLayer() {
   if (!map || !map.getLayer('poi')) return false;
   if (!map.hasImage('i-my')) {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 5; x.shadowOffsetY = 2; x.beginPath(); x.arc(32, 31, 27, 0, 7); x.fillStyle = '#fff'; x.fill();
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.scale(2, 2);   // doppelt fein
+    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 10; x.shadowOffsetY = 4; x.beginPath(); x.arc(32, 31, 27, 0, 7); x.fillStyle = '#fff'; x.fill();
     x.shadowColor = 'transparent'; x.beginPath(); x.arc(32, 31, 23, 0, 7); x.fillStyle = '#C2185B'; x.fill();
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '30px "Material Symbols Rounded"'; x.fillText('bookmark', 32, 32);
-    map.addImage('i-my', x.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
+    map.addImage('i-my', x.getImageData(0, 0, 128, 128), { pixelRatio: 4 });
   }
   if (!map.getSource('myplaces')) map.addSource('myplaces', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  if (!map.getLayer('my')) map.addLayer({ id: 'my', type: 'symbol', source: 'myplaces', layout: { 'icon-image': 'i-my', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 6, .8, 14, 1.1],
-      'text-field': ['step', ['zoom'], '', 11, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true },
+  if (!map.getLayer('my')) map.addLayer({ id: 'my', type: 'symbol', source: 'myplaces', layout: { 'icon-image': 'i-my', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 13, 1.45, 15, 1.2, 16, 1.12],
+      'text-field': ['step', ['zoom'], '', 11, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': ['interpolate', ['linear'], ['zoom'], 11, ['literal', [0, 1.95]], 13, ['literal', [0, 1.9]], 15, ['literal', [0, 1.6]], 16, ['literal', [0, 1.5]]], 'text-anchor': 'top', 'text-optional': true },
       paint: { 'text-color': '#7a0f3a', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
   if (!clickDone) { map.on('click', 'my', e => { const f = e.features && e.features[0]; if (f) setTimeout(() => showMine(f.properties.id), 0); }); clickDone = true; }
   return true;

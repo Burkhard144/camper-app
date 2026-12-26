@@ -139,25 +139,27 @@ function setStyle(g, patch) { ST[g] = Object.assign({}, ST[g], patch); store.set
 const IMGS = new Map();
 function makeIcon(ic, col, src) {
   const id = `i-imp-${ic}-${col.slice(1)}-${src || '0'}`; IMGS.set(id, [ic, col, src]); if (map.hasImage(id)) return id;
-  const c = document.createElement('canvas'); c.width = c.height = 56; const x = c.getContext('2d');
-  x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 4; x.shadowOffsetY = 2; x.beginPath(); x.arc(28, 27, 23, 0, 7); x.fillStyle = '#fff'; x.fill();
-  x.shadowColor = 'transparent'; x.beginPath(); x.arc(28, 27, 19.5, 0, 7); x.fillStyle = col; x.fill();
-  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '25px "Material Symbols Rounded"'; x.fillText(ic, 28, 28);
+  // gleich groß wie die Symbole der anderen Plätze (64er-Raster, doppelt fein): hier im 56er-Maß gezeichnet und auf 128 Pixel hochgerechnet
+  const F = 128 / 56, c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.scale(F, F);
+  x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 10; x.shadowOffsetY = 4; x.beginPath(); x.arc(28, 27, 23.6, 0, 7); x.fillStyle = '#fff'; x.fill();
+  x.shadowColor = 'transparent'; x.beginPath(); x.arc(28, 27, 20.1, 0, 7); x.fillStyle = col; x.fill();
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '27px "Material Symbols Rounded"'; x.fillText(ic, 28, 28);
   if (src) {   // Abzeichen T / G (bzw. TG bei zusammengefassten Plätzen) unten rechts
     x.beginPath(); if (src.length > 1) { x.moveTo(36, 33); x.arcTo(55, 33, 55, 53, 9); x.arcTo(55, 53, 33, 53, 9); x.arcTo(31, 53, 31, 33, 9); x.arcTo(31, 33, 55, 33, 9); x.closePath(); x.translate(-1, 0); }
     else x.arc(44, 43, 10, 0, 7);
     x.fillStyle = '#fff'; x.fill(); x.lineWidth = 2; x.strokeStyle = col; x.stroke();
-    x.fillStyle = col; x.font = `bold ${src.length > 1 ? 11 : 13}px sans-serif`; x.fillText(src, 44, 44); x.setTransform(1, 0, 0, 1, 0, 0);
+    x.fillStyle = col; x.font = `bold ${src.length > 1 ? 11 : 13}px sans-serif`; x.fillText(src, 44, 44); x.setTransform(F, 0, 0, F, 0, 0);
   }
-  map.addImage(id, x.getImageData(0, 0, 56, 56), { pixelRatio: 2 }); return id;
+  map.addImage(id, x.getImageData(0, 0, 128, 128), { pixelRatio: 4 }); return id;
 }
 let clickDone = false;
 function ensureLayer() {
   if (!map || !map.getLayer('poi')) return false;
   if (!map.getSource('imports')) map.addSource('imports', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   if (!map.getLayer('imp')) map.addLayer({ id: 'imp', type: 'symbol', source: 'imports', minzoom: 5, layout: {
-      'icon-image': ['get', 'im'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 5, .7, 13, 1.05], 'icon-allow-overlap': false, 'icon-padding': 1,
-      'text-field': ['step', ['zoom'], '', 12, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-offset': [0, 1.35], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 },
+      'icon-image': ['get', 'im'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 13, 1.45, 15, 1.2, 16, 1.12], 'icon-allow-overlap': false, 'icon-padding': 1,
+      'text-field': ['step', ['zoom'], '', 12, ['get', 'n']], 'text-font': ['Noto Sans Bold'], 'text-size': 12,
+      'text-offset': ['interpolate', ['linear'], ['zoom'], 12, ['literal', [0, 1.9]], 13, ['literal', [0, 1.85]], 15, ['literal', [0, 1.6]], 16, ['literal', [0, 1.45]]], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 },
     paint: { 'text-color': '#3d1f80', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } }, 'poi');
   if (!clickDone) {
     map.on('click', 'imp', e => { if (map.queryRenderedFeatures(e.point, { layers: ['poi', 'my'].filter(l => map.getLayer(l)) }).length) return;
@@ -211,7 +213,10 @@ async function draw() {
 function paint() {
   if (!map || !map.getSource('imports')) return;
   const fs = [], gi = {}, rad = A.RAD && A.RAD.on, vis = !rad || A.radVis();
-  if (vis) KEEP.forEach(i => { const x = IMP.items[i]; if (rad && !A.radOk(x.la, x.lo)) return; const dup = DUP.has(i);
+  const cheap = rad && A.RAD.cheap && A.priceInfo;   // „bis 15 €“: nur Listenplätze mit bekanntem Preis (eigen, aus der Liste oder von OpenStreetMap daneben)
+  if (vis) KEEP.forEach(i => { const x = IMP.items[i]; if (rad && !A.radOk(x.la, x.lo)) return;
+    if (cheap) { const p = A.priceInfo({ lat: x.la, lon: x.lo, k: 'imp:' + x.g, t: { name: x.n, description: x.d } }); if (!p || p.v > 15) return; }
+    const dup = DUP.has(i);
     const im = dup ? (st => makeIcon(st.ic, st.col, srcOfI(i)))(styleOf(x.g)) : gi[x.g] || (gi[x.g] = (st => makeIcon(st.ic, st.col, st.src))(styleOf(x.g)));
     fs.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [x.lo, x.la] }, properties: { i, n: x.n, im } }); });
   map.getSource('imports').setData({ type: 'FeatureCollection', features: fs });
@@ -226,7 +231,7 @@ function showImp(i) {
     ${DUP.has(i) ? `<div class="lines">${DUP.get(i).map(j => { const y = IMP.items[j], sy = styleOf(y.g); return `<div><span class="ms" style="color:${sy.col}">${sy.ic}</span><span>Auch in Liste „${esc(y.g)}“${sy.src ? ' (' + SRC[sy.src] + ')' : ''}${y.n && y.n !== x.n ? ' als „' + esc(y.n) + '“' : ''}${y.d && y.d !== x.d ? '<br><span class="muted">' + esc(y.d) + '</span>' : ''}</span></div>`; }).join('')}</div>` : ''}
     <div class="lines"><div><span class="ms">pin_drop</span><span>${x.la.toFixed(5)}, ${x.lo.toFixed(5)}</span></div></div>
     <div class="acts"><button class="b3 on" data-act="route"><span class="ms">navigation</span>Route</button><button class="b3" data-imptake="${i}"><span class="ms">bookmark_add</span>Als meinen Platz</button><button class="b3" data-act="wx"><span class="ms">partly_cloudy_day</span>Wetter</button></div></div>`);
-  A.setPlace({ lat: x.la, lon: x.lo, name: x.n || 'Platz', sub: 'Liste „' + x.g + '“', meta: { u: IU + i, k: 'imp:' + x.g, t: {}, id: 'imp/' + x.g + '/' + x.la + ',' + x.lo } });
+  A.setPlace({ lat: x.la, lon: x.lo, name: x.n || 'Platz', sub: 'Liste „' + x.g + '“', meta: { u: IU + i, k: 'imp:' + x.g, t: { name: x.n, description: x.d }, list: x.g, id: 'imp/' + x.g + '/' + x.la + ',' + x.lo } });
   A.setSel([x.lo, x.la]);
   if (A.photosFor) A.photosFor($('#card .phx'), { lat: x.la, lon: x.lo, t: {}, k: 'imp:' + x.g, id: 'imp/' + x.g + '/' + x.la + ',' + x.lo, name: x.n });
   if (A.cardExtras) A.cardExtras({ lat: x.la, lon: x.lo, k: 'imp:' + x.g, name: x.n || 'Platz', reopen: () => showImp(i) });

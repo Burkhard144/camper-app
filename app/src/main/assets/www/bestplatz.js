@@ -33,7 +33,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 function pre(it, ref) {
   const t = it.t || {}, k = it.k, svc = SVC_K.has(k) ? SV.filter(([tags]) => tags.split('|').some(x => t[x] && t[x] !== 'no')).map(x => x[1]) : [];
-  const p = SVC_K.has(k) ? A.priceEUR(t) : null, d = A.km([ref.lon, ref.lat], [it.lon, it.lat]), R = A.RAD.on ? A.RAD.km : 30;
+  const p = A.priceInfo ? ((A.priceInfo({ lat: it.lat, lon: it.lon, k, t }) || {}).v ?? null) : SVC_K.has(k) ? A.priceEUR(t) : null, d = A.km([ref.lon, ref.lat], [it.lon, it.lat]), R = A.RAD.on ? A.RAD.km : 30;
   let s = svc.length * 5 + (KIND[k] || (String(k).startsWith('imp:') ? 6 : 0)) + 15 * Math.max(0, 1 - d / R);
   s += p == null ? 5 : p === 0 ? 15 : p <= 10 ? 12 : p <= 15 ? 10 : p <= 25 ? 5 : 0;
   return { it, svc, p, d, s, name: t.name || (A.layerInfo(k) || {}).label || 'Platz', kind: (A.layerInfo(k) || {}).label || '' };

@@ -104,11 +104,14 @@ function enhance() {
   navigating = 0;
   const idx = PG ? PG.list.findIndex(x => pkey(x) === pkey({ k, id: meta.id, lat: pl.lat, lon: pl.lon })) : -1;
   // Preis und Entfernung
-  const price = meta ? (meta.t && SVC_K.has(k) ? A.priceEUR(meta.t) : meta.price != null && meta.price !== '' ? +String(meta.price).replace(',', '.') : null) : null;
+  const pinf = meta && A.priceInfo ? A.priceInfo({ lat: pl.lat, lon: pl.lon, k, t: meta.t, price: meta.price }) : null;
+  const price = pinf ? pinf.v : meta ? (meta.t && SVC_K.has(k) ? A.priceEUR(meta.t) : meta.price != null && meta.price !== '' ? +String(meta.price).replace(',', '.') : null) : null;
   const me = A.me, dist = me ? A.km(me, [pl.lon, pl.lat]) : null;
   const row = `${price != null && isFinite(price) ? `<span class="gpr">${prTxt(price)}</span>` : ''}${dist != null ? `<span class="gdi"><span class="ms">near_me</span>${kmTxt(dist)} von dir</span>` : ''}
     ${PG && PG.list.length > 1 ? `<span class="gpg"><button class="b3" data-pg="-1" aria-label="Voriger Platz"><span class="ms">chevron_left</span></button>${idx + 1}/${PG.list.length}<button class="b3" data-pg="1" aria-label="Nächster Platz"><span class="ms">chevron_right</span></button></span>` : ''}`;
   body.insertAdjacentHTML('afterbegin', `<div class="glance">${svcRow(meta)}<div class="grow">${row}</div></div>`);
+  // Preis: Herkunft, selbst eintragen, bei Listenplätzen Preis und Ausstattung von OpenStreetMap daneben
+  if (A.priceRow && meta && (SVC_K.has(k) || String(k).startsWith('imp:') || k === 'mine' || famOf(k) === 'plaetze')) A.priceRow(body, pl, meta);
   // Platz-Check (Zufahrt, Nacht, Gelände, Lärm) für Übernachtungsplätze und beliebige Orte, nicht für Sehenswürdigkeiten
   if (A.pcButton && pl.kind !== 'Wikipedia' && (!meta || famOf(k) === 'plaetze' || SVC_K.has(k))) A.pcButton(body, pl);
   // Vergleich-Knopf
@@ -119,7 +122,7 @@ function enhance() {
   }
   // alles außer Preisen (Tankstelle), Knöpfen und Ortsgeschichten in „Mehr“ verpacken
   const more = document.createElement('div'); more.className = 'cmore';
-  [...body.children].forEach(el => { if (!el.matches('.glance,.tkp,.acts,.story')) more.appendChild(el); });
+  [...body.children].forEach(el => { if (!el.matches('.glance,.prc,.tkp,.acts,.story')) more.appendChild(el); });
   if (more.children.length) {
     const open = !!store.get('cardMore', false);
     (body.querySelector(':scope > .story') || acts).insertAdjacentHTML('afterend', `<button class="b3 morebtn${open ? ' on' : ''}" data-more aria-expanded="${open}">Fotos, Details &amp; mehr<span class="ms">expand_more</span></button>`);
@@ -187,7 +190,8 @@ function cstate(c, tags, key) {
   if (c.t && SVC_K.has(c.k)) { const v = tags.map(t => c.t[t]).find(v => v != null); return v == null ? -1 : v === 'no' ? 0 : 1; }
   if (c.feat) return c.feat[key] ? 1 : -1; return -1;
 }
-const cprice = c => c.t && SVC_K.has(c.k) ? A.priceEUR(c.t) : c.price != null && c.price !== '' ? +String(c.price).replace(',', '.') : null;
+const cprice = c => { if (A.priceInfo) { const p = A.priceInfo({ lat: c.lat, lon: c.lon, k: c.k, t: c.t, price: c.price }); return p ? p.v : null; }
+  return c.t && SVC_K.has(c.k) ? A.priceEUR(c.t) : c.price != null && c.price !== '' ? +String(c.price).replace(',', '.') : null; };
 const NZ = {};
 A.cmpOpen = () => {
   const body = A.page.open('Vergleich', '');

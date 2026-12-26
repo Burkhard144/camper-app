@@ -332,9 +332,11 @@ L.limits.f=t=>limitOf(t).lv>0;
 // Preis aus den OSM-Angaben (aus der Reise-Navi übernommen)
 function priceEUR(t){
   if (!t) return null;
+  // eigener Preis (preise.js) geht vor, dann OpenStreetMap, dann ein Platz aus OpenStreetMap gleich daneben
+  if (t['charge:own']!=null) return +t['charge:own'];
   if (t.fee==='no' || t.fee==='donation' || t['fee:motorhome']==='no') return 0;
   const c=String(t['charge:motorhome']||t.charge||'').toLowerCase().replace(',','.');
-  if (!c) return null;
+  if (!c) return t['charge:near']!=null ? +t['charge:near'] : null;
   const m=c.match(/(\d+(?:\.\d+)?)/); if (!m) return null;
   let v=parseFloat(m[1]);
   if (/£|gbp/.test(c)) v*=1.17; else if (/chf/.test(c)) v*=1.05; else if (/sek/.test(c)) v*=0.087; else if (/nok/.test(c)) v*=0.085; else if (/dkk/.test(c)) v*=0.134; else if (/pln|zł/.test(c)) v*=0.23; else if (/czk|kč/.test(c)) v*=0.04;
@@ -502,8 +504,8 @@ const BADGE=new Set(['stell','cheap','camp','womopark','park','rast','hof']);
 function addIcon(d){ drawIcon(d,''); if (BADGE.has(d.k)){ drawIcon(d,'-paid'); drawIcon(d,'-free'); } }
 function priceBadge(k,t){ if (!BADGE.has(k)) return ''; const v=priceEUR(t); if (v===0) return '-free'; if ((v!=null&&v>0)||t.fee==='yes') return '-paid'; return ''; }
 function drawIcon(d,v){
-  const s=64, c=document.createElement('canvas'); c.width=c.height=s; const x=c.getContext('2d');
-  x.shadowColor='rgba(0,0,0,.35)'; x.shadowBlur=5; x.shadowOffsetY=2;
+  const s=64, c=document.createElement('canvas'); c.width=c.height=s*2; const x=c.getContext('2d'); x.scale(2,2);   // doppelt fein, damit es auch vergrößert scharf bleibt
+  x.shadowColor='rgba(0,0,0,.35)'; x.shadowBlur=10; x.shadowOffsetY=4;
   x.beginPath(); x.arc(32,31,27,0,7); x.fillStyle='#fff'; x.fill();
   x.shadowColor='transparent';
   const gr=x.createLinearGradient(0,8,0,54); gr.addColorStop(0,d.color); gr.addColorStop(1,shade(d.color,-.18));
@@ -514,7 +516,7 @@ function drawIcon(d,v){
   if (v){ x.beginPath(); x.arc(50,13,11,0,7); x.fillStyle='#fff'; x.fill(); x.beginPath(); x.arc(50,13,9,0,7); x.fillStyle=v==='-free'?'#2E9D52':'#F59E0B'; x.fill();
     x.fillStyle='#fff'; x.font=v==='-free'?'800 10px Overpass, sans-serif':'800 13px Overpass, sans-serif'; x.fillText(v==='-free'?'0€':'€',50,14); }
   const id='i-'+d.k+v; if (map.hasImage(id)) map.removeImage(id);
-  map.addImage(id,x.getImageData(0,0,s,s),{pixelRatio:2});
+  map.addImage(id,x.getImageData(0,0,s*2,s*2),{pixelRatio:4});
 }
 function shade(hex,p){ const n=parseInt(hex.slice(1),16); const f=v=>Math.max(0,Math.min(255,Math.round(v+(p<0?v*p:(255-v)*p)))); return '#'+[n>>16,(n>>8)&255,n&255].map(f).map(v=>v.toString(16).padStart(2,'0')).join(''); }
 
@@ -699,7 +701,7 @@ async function loadLayers(ks){
         const t=el.tags||{}; if (!d.q.some(f=>fMatch(f,t))) continue; n++;
         const lat=el.lat??el.center?.lat, lon=el.lon??el.center?.lon; if (lat==null||lon==null) continue;
         if (d.f && !d.f(t)) continue;
-        const it={u:++UID,k,lat,lon,t,id:el.type+'/'+el.id}; BYU.set(it.u,it); items.push(it);
+        const it={u:++UID,k,lat,lon,t,id:el.type+'/'+el.id}; BYU.set(it.u,it); items.push(it); if (App.priceTag) App.priceTag(it);
       }
       // leere Antwort, obwohl Photon hier Orte kennt (z. B. Server ohne Daten für diese Gegend): Kurzinfos behalten
       if (!n && DATA[k]&&DATA[k].lite&&DATA[k].items.length){ items.forEach(it=>BYU.delete(it.u)); throw new Error('keine Daten von '+host(OVP[ovI])); }
@@ -1257,16 +1259,16 @@ if (map){
   function ownLayers(){
     if (!map.getSource('pois')) map.addSource('pois',{type:'geojson',data:EMPTY});
     if (!map.getSource('sel')) map.addSource('sel',{type:'geojson',data:EMPTY});
-    if (!map.getLayer('sel')) map.addLayer({id:'sel',type:'circle',source:'sel',paint:{'circle-radius':24,'circle-color':'rgba(31,127,219,.18)','circle-stroke-color':'#1F7FDB','circle-stroke-width':3}});
+    if (!map.getLayer('sel')) map.addLayer({id:'sel',type:'circle',source:'sel',paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,32,13,31,15,26,16,24],'circle-color':'rgba(31,127,219,.18)','circle-stroke-color':'#1F7FDB','circle-stroke-width':3}});
     if (!map.getLayer('poi')) map.addLayer({id:'poi',type:'symbol',source:'pois',layout:{
-      'icon-image':['concat','i-',['get','k'],['coalesce',['get','pb'],'']],'icon-size':['interpolate',['linear'],['zoom'],6,.78,12,1,16,1.12],
+      'icon-image':['concat','i-',['get','k'],['coalesce',['get','pb'],'']],'icon-size':['interpolate',['linear'],['zoom'],12,1.5,13,1.45,15,1.2,16,1.12],
       'icon-allow-overlap':false,'icon-padding':1,'symbol-sort-key':['get','o'],
       'text-field':['step',['zoom'],'',13,['get','n']],'text-font':['Noto Sans Bold'],'text-size':12,
-      'text-offset':[0,1.45],'text-anchor':'top','text-optional':true,'text-max-width':9},
+      'text-offset':['interpolate',['linear'],['zoom'],13,['literal',[0,1.85]],15,['literal',[0,1.6]],16,['literal',[0,1.45]]],'text-anchor':'top','text-optional':true,'text-max-width':9},
       paint:{'text-color':DARKMAPS.has(mapCfg.id)?'#ffffff':'#0f2b4a','text-halo-color':DARKMAPS.has(mapCfg.id)?'rgba(0,0,0,.8)':'#fff','text-halo-width':1.6}});
     tkBadges();
     if (!map.getLayer('tkp')) map.addLayer({id:'tkp',type:'symbol',source:'pois',filter:['has','pr'],minzoom:11,layout:{
-      'text-field':['get','pr'],'text-font':['Noto Sans Bold'],'text-size':12,'text-anchor':'bottom','text-offset':[0,-1.45],
+      'text-field':['get','pr'],'text-font':['Noto Sans Bold'],'text-size':12,'text-anchor':'bottom','text-offset':['interpolate',['linear'],['zoom'],11,['literal',[0,-1.9]],13,['literal',[0,-1.85]],15,['literal',[0,-1.55]],16,['literal',[0,-1.45]]],
       'icon-image':['concat','tkb-',['to-string',['get','pc']]],'icon-text-fit':'both','icon-text-fit-padding':[3,7,2,7],
       'symbol-sort-key':['get','ps'],'text-allow-overlap':false,'icon-allow-overlap':false,'text-ignore-placement':true,'icon-ignore-placement':true,'text-padding':1},
       paint:{'text-color':['match',['get','pc'],1,'#0f2b4a',3,'#37474F','#ffffff']}});
@@ -1348,7 +1350,7 @@ function setMe(ll,heading){
 // Schnittstelle für die Bausteine (fahrzeug.js, listen.js, notfall.js, navi.js)
 window.App={ $, esc, store, toast, sleep, km, map, L, tools, VER, KEYS, onBack:[], onStyle:[], mapPicker, WMO, wxTapMode, toggleRaster:k=>{ if (!active.has(k)) toggle(k); },
   get me(){ return me; }, get meMarker(){ return meMk; }, setMe, locate,
-  overpass, styleId:()=>mapCfg.id, setStyleId:id=>setMapStyle(id),
+  overpass, eachItem:f=>BYU.forEach(f), redraw:()=>{ draw(); App.onRad.forEach(f=>{ try{ f(); }catch(e){} }); }, styleId:()=>mapCfg.id, setStyleId:id=>setMapStyle(id),
   RAD, hasSvc, radOk:(lat,lon)=>radVis()&&radOk(lat,lon), radVis,
   radSet(o){ Object.assign(RAD,o); store.set('radOn',RAD.on); store.set('radKm',RAD.km); store.set('svc',RAD.svc); store.set('qPower',RAD.power); store.set('qCheap',RAD.cheap);
     draw(); ORDER.forEach(k=>{ if (!active.has(k)) return; if (!zoomOk(L[k])) status[k]='zoom'; else if (needs(k)) want(k); else status[k]=shown(k); });
@@ -1415,6 +1417,7 @@ ui();
 <script src="platzcheck.js"></script>
 <script src="bestplatz.js"></script>
 <script src="autarkie.js"></script>
+<script src="preise.js"></script>
 <script src="ueberblick.js"></script>
 <script src="schluessel.js"></script>
 <script src="schweben.js"></script>

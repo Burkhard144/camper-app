@@ -6,7 +6,7 @@ const NEU_SEIT = '1.0.31';
 // [Name, Beschreibung, wo zu finden, neu?]
 const S = [
   ['map', 'Karte & Bedienung', [
-    ['Große Karte mit Ebenen', 'Plätze, Ziele und Versorgung als Ebenen, beliebig kombinierbar. Kostenlose Karten (Standard, Hell, Dunkel, Topografisch, Satellit) mit deutschen Namen', 'Mehr → Karten'],
+    ['Große Karte mit Ebenen', 'Plätze, Ziele und Versorgung als Ebenen, beliebig kombinierbar. Kostenlose Karten (Standard, Hell, Dunkel, Topografisch, Satellit) mit deutschen Namen. Die Symbole sind in der Übersicht groß und werden beim Hineinzoomen kleiner', 'Mehr → Karten'],
     ['Schwebende Knöpfe', 'Standort mit Kompass und „Mehr“ (Suche, Beste Plätze, Karten, Liste, Fadenkreuz, Assistent, Einstellungen); alle Knöpfe frei verschiebbar, untere Leiste per Anfasser wegschieben, Karte mit zwei Fingern drehen', 'rechts auf der Karte', 1],
     ['Suche mit Gedächtnis und Sprache', 'Orte und Adressen; zeigt sofort die letzten Suchen und deine eigenen Plätze; Mikrofon für Sprachsuche', 'Mehr → Suche', 1],
     ['Schnellfilter und Umkreis', 'Oben Stellplätze, Camping, Mit Strom, bis 15 €; Plätze im Umkreis von 10, 30 oder 50 km, gefiltert nach Leistungen', 'oben auf der Karte, Einstellungen', 1],
@@ -18,6 +18,7 @@ const S = [
     ['Ort-Karte', 'Strom, Wasser, Entsorgung, WC und Dusche auf einen Blick (blau = ja, rot = nein, blass = keine Angabe), Preis, Entfernung; mit ‹ › oder Wischen zum nächsten Platz', 'Platz antippen', 1],
     ['Platz-Check', 'Ein Knopf, vier Ampeln: Zufahrt der letzten 3 km für dein Fahrzeug (Gewicht, Höhe, Breite, Verbote, enge Wege, Steigung), Wetter in der Nacht mit Unwetterwarnungen, Gelände (Hanglage) und Lärm', 'Ort-Karte', 1],
     ['Beste Plätze für heute', 'Die 3 besten Übernachtungsplätze in der Nähe mit Begründung', 'Plätze → Übernachten oder Mehr', 1],
+    ['Preise', 'Eigener Preis in der Ort-Karte (pro Nacht, kostenlos, Strom €/kWh, mit Datum); sonst der Preis aus OpenStreetMap, bei deinen Listen aus dem Text oder von einem OpenStreetMap-Platz daneben (mit Ausstattung). Woher der Preis kommt, steht immer dabei; er zählt für „bis 15 €“, Vergleichen und Beste Plätze', 'Ort-Karte → Preis eintragen', 1],
     ['Vergleich', 'Bis zu 4 Plätze nebeneinander: Entfernung, Preis, Leistungen, auf Wunsch Lärm-Check; das Beste je Zeile blau', 'Ort-Karte → Vergleichen', 1],
     ['Rund um den Ort', 'Bilder (Wikipedia, Wikimedia, OpenStreetMap), Luftbild, Lärm-Check (Autobahn, Bahn, Flughafen in der Nähe), Sehenswertes, Öffnen in park4night oder Search for Sites', 'Ort-Karte → Fotos, Details & mehr', 1],
     ['Ortsgeschichten', '„Erzähl mir was“: Reiseführer (Wikivoyage), Geschichte und Sehenswertes (Wikipedia), alte Sagen (Wikisource) und „Wussten Sie schon?“ (Wikidata) zum Ort, zum Lesen und Vorlesen, immer mit Quelle', 'Ort-Karte → Ortsgeschichten', 1],

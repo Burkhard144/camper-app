@@ -27,6 +27,7 @@ function open() {
     <li>Unwetterwarnungen in Deutschland: Bright Sky (Daten des Deutschen Wetterdienstes)</li>
     <li>Regenradar (nur wenn eingeschaltet): RainViewer · Rad- und Wanderwege (nur wenn eingeschaltet): Waymarked Trails</li>
     <li>Saison-Kalender: OpenHolidays API</li>
+    <li>Preise: bei Plätzen aus deinen Listen ohne Preis fragt die App einmal OpenStreetMap (Overpass), ob gleich daneben ein Platz eingetragen ist; dabei geht der ungefähre Ort an den Overpass-Server. Deine eigenen Preise bleiben nur auf dem Handy</li>
     <li>Nur wenn du es antippst: „KI-App fragen“ gibt deine Frage mit Fahrzeug und ungefährem Ort an die App weiter, die du im Teilen-Menü auswählst; „In anderer App öffnen“ an park4night, Search for Sites oder deine Navi-App</li>
     <li>Nur mit eigenem Schlüssel: Anthropic (Claude) oder Google (Gemini) für den Assistenten</li>
     <li>Sprachaufnahme und Vorlesen erledigen die Sprachdienste deines Handys (meist Google). Die Camper App speichert keine Aufnahmen.</li>
