@@ -1,5 +1,5 @@
 // Camper App – Ortsgeschichten in der Ort-Karte
-//  • Block „Ortsgeschichten“ unter den Knöpfen: „Erzähl mir was“ lädt Reiseführer (Wikivoyage), Geschichte und Sehenswertes
+//  • Knopf „Erzähl mir was“ bei Route und Merken (klappt die Karte auf) und Block „Ortsgeschichten“ darunter: „Erzähl mir was“ lädt Reiseführer (Wikivoyage), Geschichte und Sehenswertes
 //    (Wikipedia), eine Sage (Wikisource) und „Wussten Sie schon?“ (Wikidata) und liest sie der Reihe nach vor
 //  • Tipp auf eine Geschichte liest genau diese vor; die Quelle steht immer dabei und führt zum Artikel
 //  • Vorlese-Leiste mit Fortschritt, Pause und „Nächste“; beim Schließen der Ort-Karte liest sie oben weiter
@@ -105,6 +105,8 @@ A.cardExtras = o => {
     <div class="sl">${mine ? listHtml(S.items) : ''}</div>${mine ? note() : ''}</div>`;
   const acts = body.querySelector('.acts');
   if (acts) acts.insertAdjacentHTML('afterend', h); else body.insertAdjacentHTML('beforeend', h);
+  // gleich sichtbar: Knopf direkt bei Route und Merken
+  if (acts) acts.insertAdjacentHTML('beforeend', '<button class="b3" data-ogact><span class="ms">auto_stories</span>Erzähl mir was</button>');
   if (mine) { bar(pl.state()); mark(pl.state()); } else placeBar();
 };
 const subTxt = (place, items) => `${place ? esc(place) + ' · ' : ''}${items.length} ${items.length === 1 ? 'Geschichte' : 'Geschichten'} in der Nähe`;
@@ -140,6 +142,12 @@ async function start(box, i) {
 }
 $('#card').addEventListener('click', e => {
   if (e.target.closest('[data-ogsrc]')) { e.stopPropagation(); return; }   // Link zum Artikel normal öffnen
+  if (e.target.closest('[data-ogact]')) {
+    const bx = $('#card .story'), c = $('#card'); if (!bx) return;
+    if (typeof window.panelSize === 'function') window.panelSize(c, 'full'); else { c.classList.add('full'); c.classList.remove('half'); }
+    setTimeout(() => bx.scrollIntoView({ behavior: 'smooth', block: 'start' }), 320);
+    start(bx, null); return;
+  }
   const box = e.target.closest('.story'); if (!box) return;
   if (e.target.closest('[data-ogplay]')) { start(box, null); return; }
   const it = e.target.closest('.it[data-i]');
