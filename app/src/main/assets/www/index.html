@@ -355,6 +355,10 @@ const view=store.get('view',{c:[10.4,51.1],z:5.6});
 const OFM='https://tiles.openfreemap.org/styles/';
 const MAPS=[
   ['std','Standard','OpenFreeMap · Straßen, Orte und Plätze','map'],
+  ['bm-wld','Amtliche Karte','basemap.de (BKG) · sehr genau in Deutschland, dazu weltweit','verified'],
+  ['bm-top','Amtliche Karte mit Relief','basemap.de · mit Gelände, nur Deutschland','terrain'],
+  ['bm-drk','Amtliche Karte Nacht','basemap.de · dunkel (Testbetrieb), nur Deutschland','bedtime'],
+  ['vt-col','VersaTiles','freies OpenStreetMap-Projekt · farbig und klar','palette'],
   ['bright','Hell mit Symbolen','OpenFreeMap · mehr Symbole für Geschäfte und Orte','category'],
   ['positron','Schlicht','OpenFreeMap · hell und ruhig, Plätze fallen gut auf','texture'],
   ['dark','Nacht','OpenFreeMap · dunkel, blendet abends nicht','dark_mode'],
@@ -374,7 +378,7 @@ if (KEYS.myKey) MAPS.push(
   ['mapy-outdoor','Mapy.com Tourist','Mapy.com · Wander- und Radwege, Höhenlinien','directions_walk','outdoor'],
   ['mapy-hybrid','Mapy.com Luftbild','Mapy.com · Luftbild mit Namen und Grenzen','satellite_alt','hybrid'],
   ['mapy-winter','Mapy.com Winter','Mapy.com · Loipen, Pisten und Winterwege','ac_unit','winter']);
-const DARKMAPS=new Set(['dark','sat','mt-sat','mt-hybrid','mapy-hybrid']);
+const DARKMAPS=new Set(['dark','bm-drk','sat','mt-sat','mt-hybrid','mapy-hybrid']);
 function mapyStyle(set){
   const key=encodeURIComponent(KEYS.myKey||''), base=set==='hybrid'?'aerial':set;
   // Basis- und Tourist-Karte gibt es scharf für hochauflösende Bildschirme (256@2x), die anderen nur in 256
@@ -410,6 +414,32 @@ function otmStyle(){
       attribution:'Karte: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA) · Daten: © OpenStreetMap-Mitwirkende, SRTM'}},
     layers:[{id:'r-bg',type:'background',paint:{'background-color':'#f2efe9'}},{id:'r-base',type:'raster',source:'base'}]};
 }
+// Freie Karten mit eigenem Kartenstil: basemap.de/basemap.world (Bund und Länder, CC BY 4.0) und VersaTiles.
+// Der Stil wird einmal geladen und auf die Schrift von OpenFreeMap umgestellt – damit haben auch die eigenen
+// Ebenen (Plätze, Preise, Tagebuch) ihre Beschriftung. Quellenvermerk nach den Nutzungsbedingungen des BKG.
+const BM='https://sgx.geodatenzentrum.de/', BM_YR=new Date().getFullYear();
+const BM_ATTR=`© <a href="https://basemap.de" target="_blank">basemap.de</a> / <a href="https://www.bkg.bund.de" target="_blank">BKG</a> (${BM_YR}) <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>; Datenquellen: © GeoBasis-DE / BKG (${BM_YR}) CC BY 4.0 · Kartenstil verändert (Schrift)`;
+const BM_WLD=`außerhalb Deutschlands: © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap-Mitwirkende</a> ODbL 1.0; © OpenMapTiles; Natural Earth`;
+const EXT={
+  'bm-wld':{url:BM+'gdz_basemapworld_vektor/styles/bm_web_wld_col.json', attr:BM_ATTR+' · '+BM_WLD},
+  'bm-top':{url:BM+'gdz_basemapde_vektor/styles/bm_web_top.json', attr:BM_ATTR},
+  'bm-drk':{url:'https://basemap.de/data/produkte/web_vektor/styles/bm_web_drk.json', attr:BM_ATTR},
+  'vt-col':{url:'https://tiles.versatiles.org/assets/styles/colorful/style.json'}};
+const extCache={};
+const notoFont=tf=>{ const t=JSON.stringify(tf); return [/bold|black|heavy|semi|medium|demi/i.test(t)?'Noto Sans Bold':/italic|oblique/i.test(t)?'Noto Sans Italic':'Noto Sans Regular']; };
+async function extStyle(id){
+  if (!extCache[id]){
+    const e=EXT[id], r=await fetch(e.url); if (!r.ok) throw new Error('HTTP '+r.status);
+    const st=await r.json();
+    st.glyphs='https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+    (st.layers||[]).forEach(l=>{ if (l.layout&&l.layout['text-font']) l.layout['text-font']=notoFont(l.layout['text-font']); });
+    // Quellenvermerk über eine leere Hilfsquelle – so erscheint er sicher, auch wenn die Kachelbeschreibung ihn überschreibt
+    if (e.attr){ st.sources['attr-ext']={type:'geojson',data:{type:'FeatureCollection',features:[]},attribution:e.attr};
+      st.layers.push({id:'attr-ext',type:'circle',source:'attr-ext',paint:{'circle-opacity':0,'circle-radius':0}}); }
+    extCache[id]=st;
+  }
+  return JSON.parse(JSON.stringify(extCache[id]));
+}
 function styleSync(id){
   const m=MAPS.find(x=>x[0]===id);
   if (m&&m[4]) return id.startsWith('mapy-')?mapyStyle(m[4]):m[4];
@@ -430,6 +460,7 @@ async function setMapStyle(id,de){
   mapCfg.id=id; if (de!=null) mapCfg.de=de; store.set('mapStyle',mapCfg);
   let st;
   if (id==='sat'){ try{ st=await satStyle(); }catch(e){ toast('Die Satellitenkarte ist gerade nicht erreichbar',3000); mapCfg.id='std'; store.set('mapStyle',mapCfg); st=styleSync('std'); } }
+  else if (EXT[id]){ try{ st=await extStyle(id); }catch(e){ toast('Diese Karte ist gerade nicht erreichbar – zurück zur Standardkarte',3500); mapCfg.id='std'; store.set('mapStyle',mapCfg); st=styleSync('std'); } }
   else st=styleSync(id);
   map.setStyle(st,{diff:false});
 }
@@ -444,8 +475,8 @@ function mapPicker(){
   <div class="btns"><button class="b3 btn" data-keys><span class="ms">key</span>Eigene Schlüssel</button><button class="b3 btn" data-fltreset><span class="ms">restart_alt</span>Knöpfe zurücksetzen</button><button class="b3 btn" data-diag><span class="ms">network_check</span>Verbindung prüfen</button><button class="b3 btn" data-legal><span class="ms">policy</span>Datenschutz &amp; Quellen</button></div>
   <p class="ver">Camper App${VER?' · Version '+esc(VER):''} · Kartendaten © OpenStreetMap-Mitwirkende</p></div>`);
 }
-const map=window.maplibregl ? new maplibregl.Map({container:'map',style:styleSync(mapCfg.id==='sat'?'std':mapCfg.id),center:view.c,zoom:view.z,bearing:view.b||0,attributionControl:false,maxPitch:0}) : null;
-if (map && mapCfg.id==='sat') setTimeout(()=>setMapStyle('sat'),0);
+const map=window.maplibregl ? new maplibregl.Map({container:'map',style:styleSync(mapCfg.id==='sat'||EXT[mapCfg.id]?'std':mapCfg.id),center:view.c,zoom:view.z,bearing:view.b||0,attributionControl:false,maxPitch:0}) : null;
+if (map && (mapCfg.id==='sat'||EXT[mapCfg.id])) setTimeout(()=>setMapStyle(mapCfg.id),0);
 if (map){
   map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-left');
   // Quellenangabe (MapTiler, Mapy, OpenStreetMap …) nur kurz zeigen, dann wieder zum „i“ zusammenklappen –

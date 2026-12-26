@@ -15,7 +15,7 @@ function open() {
   <p><b>Nur auf deinem Handy gespeichert:</b> Fahrzeuge, Einstellungen, eigene Plätze mit Fotos und Bewertungen, Reisetagebuch mit Fotos, Pack- und Checklisten, Wunschliste, eigene Notrufnummern, das Notfallprofil, eingelesene Platzlisten, der Verlauf des Assistenten und – nur wenn du welche einträgst – eigene Schlüssel (KI, Karten, Spritpreise, Straßenansicht). Eine Sicherung landet nur dort, wo du sie im Teilen-Menü bzw. in Downloads ablegst. Du löschst alles, indem du die App-Daten löschst oder die App deinstallierst.</p>
   <p>Dein Standort wird auf dem Gerät verwendet. An einen Dienst geht nur, was für die jeweilige Funktion nötig ist – zum Beispiel der Kartenausschnitt für die Suche nach Plätzen oder der ungefähre Ort fürs Wetter. Dabei sehen die Dienste technisch deine IP-Adresse und die Anfrage:</p>
   <ul>
-    <li>Karten: OpenFreeMap; je nach Auswahl OpenTopoMap, das Satellitenbild von EOX IT Services (Österreich), mit eigenem Schlüssel auch MapTiler (Schweiz) oder Mapy.com (Seznam.cz, Tschechien)</li>
+    <li>Karten: OpenFreeMap; je nach Auswahl basemap.de des Bundesamts für Kartographie und Geodäsie (BKG, Deutschland), VersaTiles (Deutschland), OpenTopoMap, das Satellitenbild von EOX IT Services (Österreich), mit eigenem Schlüssel auch MapTiler (Schweiz) oder Mapy.com (Seznam.cz, Tschechien)</li>
     <li>Nur mit eigenem Schlüssel: Spritpreise an Tankstellen in Deutschland (Tankerkönig) und Straßenansicht-Fotos (Mapillary)</li>
     <li>Bilder und Beschreibungen in der Ort-Karte, „Sehenswertes“ und „Wikipedia in der Nähe“: Wikipedia, Wikidata und Wikimedia Commons</li>
     <li>Plätze und Orte: Overpass-Server (${ov.join(', ')}) und Photon von komoot (auch Orts- und Adresssuche); nur wenn Photon keinen Ort kennt, beim Öffnen in park4night/Search for Sites Nominatim (OpenStreetMap)</li>
@@ -42,6 +42,8 @@ function open() {
     <li>Spritpreise: ${L('https://creativecommons.tankerkoenig.de', 'Tankerkönig')} / Markttransparenzstelle für Kraftstoffe (MTS-K), CC BY 4.0</li>
     <li>Bilder und Texte: ${L('https://de.wikipedia.org', 'Wikipedia')} (CC BY-SA 4.0), ${L('https://commons.wikimedia.org', 'Wikimedia Commons')} (Fotograf und Lizenz stehen am Bild), Straßenansicht ${L('https://www.mapillary.com', 'Mapillary')} (CC BY-SA 4.0)</li>
     <li>Lärm-Check: Auswertung von ${L('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}-Daten, nur eine Schätzung nach Entfernung</li>
+    <li>Amtliche Karten: ${L('https://basemap.de', '© basemap.de')} / ${L('https://www.bkg.bund.de', 'BKG')} ${new Date().getFullYear()} ${L('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}; Datenquellen: © GeoBasis-DE / BKG ${new Date().getFullYear()} CC BY 4.0; außerhalb Deutschlands (basemap.world): © OpenStreetMap-Mitwirkende ODbL 1.0, © OpenMapTiles, Natural Earth. Kartenstil verändert (Schrift).</li>
+    <li>Karte „VersaTiles“: ${L('https://versatiles.org', 'VersaTiles')}, © OpenStreetMap-Mitwirkende</li>
     <li>Satellitenbild: ${L('https://cloudless.eox.at', 'EOxCloudless')} by EOX IT Services GmbH (Contains modified Copernicus Sentinel data), frei für nicht-kommerzielle Nutzung (CC BY-NC-SA 4.0)</li>
     <li>Wetter: ${L('https://open-meteo.com', 'Open-Meteo.com')} (CC BY 4.0) · Luft und Pollen: Copernicus Atmosphere Monitoring Service (CAMS) über Open-Meteo</li>
     <li>Unwetterwarnungen: Deutscher Wetterdienst (Open Data), abgerufen über ${L('https://brightsky.dev', 'Bright Sky')}</li>
