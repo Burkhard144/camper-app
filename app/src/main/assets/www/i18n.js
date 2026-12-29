@@ -26,7 +26,7 @@ const LANGS = [
   ['cs', 'Čeština', 'cs-CZ', 'cs-CZ', 'cs', ''],
   ['ru', 'Русский', 'ru-RU', 'ru-RU', 'ru', '']];
 // Sprachpakete, die schon fertig sind (weitere folgen)
-const READY = ['de', 'en', 'nl', 'fr', 'da', 'it'];
+const READY = ['de', 'en', 'nl', 'fr', 'da', 'it', 'sv', 'nb', 'es', 'pt'];
 const KEY = 'camper.lang';
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return typeof v === 'string' ? v : null; } catch (e) { return null; } };
 let chosen = read();

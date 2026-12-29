@@ -556,7 +556,7 @@ I18N.add({
 "Der rote Knopf beantwortet Fragen wie „Kostenloser Stellplatz in der Nähe“, „Wo kann ich entsorgen?“, Wetter, Maut, Bußgelder oder Pannenhilfe – kostenlos, ohne Anmeldung": "Den røde knap besvarer spørgsmål som \"Gratis autocamperplads i nærheden\", \"Hvor kan jeg tømme?\", vejr, vejafgift, bøder eller vejhjælp – gratis, uden tilmelding",
 "Details": "Detaljer",
 "Deutsch": "Tysk",
-"Deutsch, Englisch, Niederländisch, Französisch, Dänisch oder Italienisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "Tysk, engelsk, hollandsk, fransk, dansk eller italiensk, valgt ved første start – brugerflade, meddelelser, stednavne på kortet, Wikipedia og stedhistorier på dette sprog. Flere sprog følger",
+"Deutsch, Englisch, Niederländisch, Französisch, Dänisch, Italienisch, Schwedisch, Norwegisch, Spanisch oder Portugiesisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "Tysk, engelsk, hollandsk, fransk, dansk, italiensk, svensk, norsk, spansk eller portugisisk, valgt ved første start – brugerflade, meddelelser, stednavne på kortet, Wikipedia og stedhistorier på dette sprog. Flere sprog følger",
 "Deutsch, über die Android-Sprachausgabe": "Dansk, via Androids taleoutput",
 "Deutsch, über die Sprachausgabe des Browsers": "Dansk, via browserens taleoutput",
 "Deutsch, über die iPhone-Sprachausgabe": "Dansk, via iPhones taleoutput",

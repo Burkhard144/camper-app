@@ -203,11 +203,32 @@ const ML_KEYS = [[/noodgeval|ongeluk|ambulance|urgence|accident|pompiers|samu|no
   [/waterpas|nivelleren|niveau|cales|vaterpas|livella|cunei/, 'nivellier'], [/zonnepaneel|batterij|solaire|batterie|solcelle|batteri|pannello solare|batteria/, 'solar'],
   [/paklijst|liste de bagages|pakkeliste|lista bagagli/, 'packliste'], [/voertuig|vehicule|koretoj|veicolo|hoogte|hauteur|hojde|altezza/, 'fahrzeug'],
   [/dichtstbij|in de buurt|plus proche|a proximite|naermeste|i naerheden|piu vicino|qui vicino/, 'naechste in der naehe'], [/\bwaar\b|\bou\b|\bhvor\b|\bdove\b/, 'wo']];
+// Stichwörter auf Schwedisch, Norwegisch, Spanisch und Portugiesisch (klein, ä→ae, ö→oe, ohne Akzente, ø→o, æ→ae, å→a)
+const ML2_KEYS = [[/noedsituation|noedlaege|olycka|ambulans|brandkar|nodsituasjon|ulykke|ambulanse|brannvesen|emergencia|accidente|ambulancia|bomberos|acidente|bombeiros/, 'notruf'],
+  [/motorstopp|baergning|vaegassistans|haveri|veihjelp|borttauing|tauebil|bilberging|averia|grua|asistencia en carretera|remolque|avaria|reboque|assistencia em viagem/, 'panne'],
+  [/punktering|daeck|\bdekk|pinchazo|rueda pinchada|neumatico|pneu furado|\bfuro\b/, 'reifen'], [/luktar gas|gaslukt|lukter gass|gasslukt|olor a gas|huele a gas|cheiro a gas|cheiro de gas|cheira a gas/, 'gasgeruch gas'],
+  [/vaegtull|traengselskatt|\btull\b|bompenger|bomstasjon|peaje|vineta|portagem|pedagio|vinheta/, 'maut'], [/boeter|fortkoerning|fartkamera|\bbot\b|fartsbot|fotoboks|multa|exceso de velocidad|excesso de velocidade/, 'bussgeld'],
+  [/hastighetsgraens|fartsgrense|limite de velocidad|velocidad maxima|limite de velocidade|velocidade maxima/, 'tempolimit'],
+  [/vaeder|vaedret|\bvaer\b|vaeret|\bregn|prognos|varsel|\btiempo\b|lluvia|pronostico|\bclima\b|\btempo\b|chuva|previsao/, 'wetter'],
+  [/campingplats|campingplass|campamento|parque de campismo|campismo/, 'campingplatz'],
+  [/staellplats|husbilsplats|husbil|bobilplass|bobilparkering|bobil|autocaravana|area de autocaravanas|pernoctar|pernoitar/, 'stellplatz'],
+  [/toemning|gravatten|latrin|tomming|gravann|septik|vaciado|aguas grises|vaciar|despejo|aguas cinzentas|esvaziar/, 'entsorg'],
+  [/dricksvatten|faerskvatten|drikkevann|ferskvann|agua potable|agua potavel/, 'frischwasser'],
+  [/gasolflaska|\bgasol\b|gassflaske|bombona|botija|garrafa de gas/, 'gasflasche'],
+  [/bensinstation|bensinmack|\bmack\b|bensinstasjon|drivstoff|gasolinera|estacion de servicio|gasolina|gasoil|posto de gasolina|bomba de gasolina|combustivel|gasoleo/, 'tankstelle'],
+  [/mataffaer|livsmedel|matbutikk|dagligvare|butikk|supermercado|\btienda\b|\bloja\b|compras/, 'supermarkt'], [/verkstad|verksted|mekaniker|taller|mecanico|oficina/, 'werkstatt'],
+  [/toalett|\baseo|servicios|\bbano\b|casa de banho|sanitarios/, 'toilette'], [/apotek|farmacia/, 'apotheke'], [/sjukhus|sykehus|legevakt|hospital|urgencias/, 'krankenhaus'],
+  [/\bpolis\b|politi|policia/, 'polizei'], [/parkeringsplats|parkering|aparcamiento|parking|estacionamento/, 'parkplatz'], [/museum|museo|museu/, 'museum'],
+  [/\bslott|\bborg\b|castillo|castelo/, 'burg'], [/badplats|badeplass|\bstrand|playa|praia/, 'badesee'], [/\bhund|perro|\bcao\b/, 'hundestrand'],
+  [/sevaerdhet|severdighet|que ver|monumento|o que ver|atraccion|atracoes/, 'sehenswuerd'], [/oeversaett|oversett|traducir|traduzir/, 'uebersetz'],
+  [/vattenpass|nivellera|\bkiler|nivelar|calzos|calcos/, 'nivellier'], [/solpanel|solcell|batteri|placa solar|bateria|painel solar/, 'solar'],
+  [/packlista|pakkeliste|lista de equipaje|lista de bagagem/, 'packliste'], [/fordon|kjoretoy|vehiculo|veiculo|hoejd|hoyde|altura/, 'fahrzeug'],
+  [/naermaste|i naerheten|naermeste|i naerheten|mas cercan|cerca de aqui|mais proxim|perto/, 'naechste in der naehe'], [/\bvar\b|\bhvor\b|\bdonde\b|\bonde\b/, 'wo']];
 const plainN = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a');
-const enKeys = n => I18N.code === 'de' ? '' : (n = plainN(n), EN_KEYS).concat(['nl', 'fr', 'da', 'it'].includes(I18N.code) ? ML_KEYS : []).filter(([re]) => re.test(n)).map(x => x[1]).join(' ');
+const enKeys = n => I18N.code === 'de' ? '' : (n = plainN(n), EN_KEYS).concat(['nl', 'fr', 'da', 'it'].includes(I18N.code) ? ML_KEYS : ['sv', 'nb', 'es', 'pt'].includes(I18N.code) ? ML2_KEYS : []).filter(([re]) => re.test(n)).map(x => x[1]).join(' ');
 async function helper(q) {
   const n0 = norm(q), n = (I18N.code === 'de' ? n0 : n0.replace(/camping-?cars?/g, 'wohnmobil') + ' ' + enKeys(n0));   // frz. „camping-car“ = Wohnmobil, nicht Campingplatz
-  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim()) || (I18N.code !== 'de' && /^(help|hello|hi|hey|what can you do|how do you work|hallo|hulp|wat kun je|bonjour|salut|aide|que sais-tu faire|hej|hjaelp|hvad kan du|ciao|aiuto|cosa sai fare)\b/.test(n0.trim()))) return { html: HELP, acts: [] };
+  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim()) || (I18N.code !== 'de' && /^(help|hello|hi|hey|what can you do|how do you work|hallo|hulp|wat kun je|bonjour|salut|aide|que sais-tu faire|hej|hjaelp|hvad kan du|ciao|aiuto|cosa sai fare|hjaelp|vad kan du|hei|hjelp|hva kan du|hola|ayuda|que puedes hacer|qué puedes hacer|olá|ola|ajuda|o que podes fazer|o que você pode fazer)\b/.test(plainN(n0).trim().replace(/^¿/, '')))) return { html: HELP, acts: [] };
   const man = A.manual ? A.manual.find(n) : [];
   if (man.length && man[0].id === 'gas') return manual(man);
   if (/notruf|notfall|unfall|krankenwagen|rettungsdienst|feuerwehr|\b112\b|polizei.*(nummer|rufen|anrufen)|notrufnummer/.test(n)) return sos(n);
@@ -221,7 +242,7 @@ async function helper(q) {
   if (/tempolimit|wie schnell darf|hoechstgeschwindigkeit|geschwindigkeitsbegrenzung/.test(n)) return speed(n);
   if (/wetter|regen|regnet|temperatur|\bsonne|\bwind|gewitter|vorhersage|wie warm|wie kalt|\bfrost/.test(n)) return weather();
   const rt = q.match(/(?:route|navigation|navi|fahr(?:e|en)?|wie komme ich|wie weit ist es|bring mich)\b.*?\b(?:nach|zu|zum|zur|bis)\s+(.{2,60})$/i)
-    || (I18N.code !== 'de' ? q.match(/(?:^|\s)(?:route|navigate|directions|drive|take me|how do i get|how far is it|rijd|navigeer|itin[ée]raire|aller|conduis|kør|kor|rute|vej|percorso|portami|naviga)(?=\s).*?\s(?:to|naar|vers|a|à|au|til|per)\s+(.{2,60})$/i) : null);
+    || (I18N.code !== 'de' ? q.match(/(?:^|\s)(?:route|navigate|directions|drive|take me|how do i get|how far is it|rijd|navigeer|itin[ée]raire|aller|conduis|kør|kor|rute|vej|percorso|portami|naviga|kör|navigera|vägen|kjør|naviger|veien|llévame|llevame|ir|navegar|ruta|conducir|leva-me|leve-me|rota)(?=\s).*?\s(?:to|naar|vers|a|à|au|til|till|per|para|hacia)\s+(.{2,60})$/i) : null);
   if (rt && !(placeHit && /naechst|in der naehe/.test(n))) return route(rt[1].replace(/[?!.]+$/, '').trim());
   if (placeHit) return places(placeHit[1], n, q);
   const tl = TOOLS.find(([re]) => re.test(n));

@@ -8503,7 +8503,7 @@
   "files": [
    "ki.js"
   ],
-  "n": 2,
+  "n": 3,
   "p": false
  },
  {
@@ -8519,7 +8519,7 @@
   "files": [
    "ki.js"
   ],
-  "n": 2,
+  "n": 3,
   "p": false
  },
  {
@@ -16690,7 +16690,7 @@
   "p": false
  },
  {
-  "s": "Deutsch, Englisch, Niederländisch, Französisch, Dänisch oder Italienisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen",
+  "s": "Deutsch, Englisch, Niederländisch, Französisch, Dänisch, Italienisch, Schwedisch, Norwegisch, Spanisch oder Portugiesisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen",
   "files": [
    "ueberblick.js"
   ],

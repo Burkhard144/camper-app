@@ -552,7 +552,7 @@ I18N.add({
 "Der Wetterdienst antwortet gerade nicht.": "The weather service is not responding right now.",
 "Der rote Knopf beantwortet Fragen wie „Kostenloser Stellplatz in der Nähe“, „Wo kann ich entsorgen?“, Wetter, Maut, Bußgelder oder Pannenhilfe – kostenlos, ohne Anmeldung": "The red button answers questions like \"Free stopover nearby\", \"Where can I empty my waste?\", weather, tolls, fines or breakdown help – free, without sign-up",
 "Deutsch": "German",
-"Deutsch, Englisch, Niederländisch, Französisch, Dänisch oder Italienisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "German, English, Dutch, French, Danish or Italian, chosen at first start – interface, announcements, place names on the map, Wikipedia and local stories in this language. More languages to follow",
+"Deutsch, Englisch, Niederländisch, Französisch, Dänisch, Italienisch, Schwedisch, Norwegisch, Spanisch oder Portugiesisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "German, English, Dutch, French, Danish, Italian, Swedish, Norwegian, Spanish or Portuguese, chosen at first start – interface, announcements, place names on the map, Wikipedia and local stories in this language. More languages to follow",
 "Deutsch, über die Android-Sprachausgabe": "English, via the Android speech output",
 "Deutsch, über die Sprachausgabe des Browsers": "English, via the browser's speech output",
 "Deutsch, über die iPhone-Sprachausgabe": "English, via the iPhone's speech output",

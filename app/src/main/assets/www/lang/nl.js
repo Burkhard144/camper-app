@@ -556,7 +556,7 @@ I18N.add({
 "Der rote Knopf beantwortet Fragen wie „Kostenloser Stellplatz in der Nähe“, „Wo kann ich entsorgen?“, Wetter, Maut, Bußgelder oder Pannenhilfe – kostenlos, ohne Anmeldung": "De rode knop beantwoordt vragen als „Gratis camperplaats in de buurt\", „Waar kan ik lozen?\", weer, tol, boetes of pechhulp – gratis, zonder aanmelding",
 "Details": "Details",
 "Deutsch": "Duits",
-"Deutsch, Englisch, Niederländisch, Französisch, Dänisch oder Italienisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "Duits, Engels, Nederlands, Frans, Deens of Italiaans, gekozen bij de eerste start – interface, aanwijzingen, plaatsnamen op de kaart, Wikipedia en plaatsverhalen in deze taal. Meer talen volgen",
+"Deutsch, Englisch, Niederländisch, Französisch, Dänisch, Italienisch, Schwedisch, Norwegisch, Spanisch oder Portugiesisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "Duits, Engels, Nederlands, Frans, Deens, Italiaans, Zweeds, Noors, Spaans of Portugees, gekozen bij de eerste start – interface, aanwijzingen, plaatsnamen op de kaart, Wikipedia en plaatsverhalen in deze taal. Meer talen volgen",
 "Deutsch, über die Android-Sprachausgabe": "Nederlands, via de Android-spraakuitvoer",
 "Deutsch, über die Sprachausgabe des Browsers": "Nederlands, via de spraakuitvoer van de browser",
 "Deutsch, über die iPhone-Sprachausgabe": "Nederlands, via de spraakuitvoer van de iPhone",

@@ -558,7 +558,7 @@ I18N.add({
 "Der rote Knopf beantwortet Fragen wie „Kostenloser Stellplatz in der Nähe“, „Wo kann ich entsorgen?“, Wetter, Maut, Bußgelder oder Pannenhilfe – kostenlos, ohne Anmeldung": "Le bouton rouge répond à des questions comme « Aire gratuite à proximité », « Où puis-je vidanger ? », météo, péages, amendes ou dépannage – gratuit, sans inscription",
 "Details": "Détails",
 "Deutsch": "Allemand",
-"Deutsch, Englisch, Niederländisch, Französisch, Dänisch oder Italienisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "Allemand, anglais, néerlandais, français, danois ou italien, choisi au premier démarrage – interface, annonces, noms de lieux sur la carte, Wikipédia et histoires locales dans cette langue. D'autres langues suivront",
+"Deutsch, Englisch, Niederländisch, Französisch, Dänisch, Italienisch, Schwedisch, Norwegisch, Spanisch oder Portugiesisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen": "Allemand, anglais, néerlandais, français, danois, italien, suédois, norvégien, espagnol ou portugais, choisi au premier démarrage – interface, annonces, noms de lieux sur la carte, Wikipédia et histoires locales dans cette langue. D'autres langues suivront",
 "Deutsch, über die Android-Sprachausgabe": "Français, via la synthèse vocale d'Android",
 "Deutsch, über die Sprachausgabe des Browsers": "Français, via la synthèse vocale du navigateur",
 "Deutsch, über die iPhone-Sprachausgabe": "Français, via la synthèse vocale de l'iPhone",

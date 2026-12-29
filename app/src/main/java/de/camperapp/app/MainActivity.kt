@@ -510,7 +510,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         "it" to listOf("Senza autorizzazione alla posizione la mappa non può mostrare dove sei", "Scegli file",
             "Premi di nuovo indietro per uscire", "Impossibile aprire l'app", "Stampa non possibile", "Salvataggio non possibile",
             "Condividi", "Condivisione non possibile", "Nessuna app adatta trovata", "Apertura non possibile", "Salva o condividi",
-            "Condivisione non possibile", "Questa lingua manca nella sintesi vocale del telefono", "Salvato nella cartella «Download»: ", "Salvato: "))
+            "Condivisione non possibile", "Questa lingua manca nella sintesi vocale del telefono", "Salvato nella cartella «Download»: ", "Salvato: "),
+        "sv" to listOf("Utan platsbehörighet kan kartan inte visa var du är", "Välj fil",
+            "Tryck tillbaka igen för att avsluta", "Appen kan inte öppnas", "Utskrift är inte möjlig", "Det går inte att spara",
+            "Dela", "Det går inte att dela", "Ingen lämplig app hittades", "Det går inte att öppna", "Spara eller dela",
+            "Det går inte att dela", "Det här språket saknas i telefonens talsyntes", "Sparad i mappen ”Download”: ", "Sparad: "),
+        "nb" to listOf("Uten posisjonstillatelse kan kartet ikke vise hvor du er", "Velg fil",
+            "Trykk tilbake igjen for å avslutte", "Appen kan ikke åpnes", "Utskrift er ikke mulig", "Lagring er ikke mulig",
+            "Del", "Deling er ikke mulig", "Fant ingen passende app", "Åpning er ikke mulig", "Lagre eller del",
+            "Deling er ikke mulig", "Dette språket mangler i telefonens talesyntese", "Lagret i mappen «Download»: ", "Lagret: "),
+        "es" to listOf("Sin permiso de ubicación el mapa no puede mostrar dónde estás", "Elegir archivo",
+            "Pulsa atrás otra vez para salir", "No se puede abrir la app", "No se puede imprimir", "No se puede guardar",
+            "Compartir", "No se puede compartir", "No se encontró ninguna app adecuada", "No se puede abrir", "Guardar o compartir",
+            "No se puede compartir", "Este idioma falta en la síntesis de voz del móvil", "Guardado en la carpeta «Download»: ", "Guardado: "),
+        "pt" to listOf("Sem permissão de localização o mapa não pode mostrar onde estás", "Escolher ficheiro",
+            "Prime voltar outra vez para sair", "Não é possível abrir a app", "Não é possível imprimir", "Não é possível guardar",
+            "Partilhar", "Não é possível partilhar", "Nenhuma app adequada encontrada", "Não é possível abrir", "Guardar ou partilhar",
+            "Não é possível partilhar", "Este idioma falta na síntese de voz do telemóvel", "Guardado na pasta «Download»: ", "Guardado: "))
     private fun tx(s: String): String {
         if (appLang.startsWith("de")) return s
         val l = txL[appLang.take(2)] ?: txL.getValue("en")

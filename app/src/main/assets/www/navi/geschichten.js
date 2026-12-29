@@ -9,7 +9,7 @@
 // Camper App: Sprache der App (i18n.js)
 const LG = window.I18N ? I18N.code : 'de', WL = window.I18N ? I18N.wp : 'de', T = s => window.I18N ? I18N.t(s) : s;
 const VL = ['de', 'en', 'fr', 'es', 'it', 'nl', 'pl', 'pt', 'ru', 'sv', 'fi'].includes(WL) ? WL : null;   // ohne Wikivoyage in dieser Sprache: kein Reiseführer-Text
-const HIST = { de: '#Geschichte', en: '#History', fr: '#Histoire', it: '#Storia', nl: '#Geschiedenis', da: '#Historie' };
+const HIST = { de: '#Geschichte', en: '#History', fr: '#Histoire', it: '#Storia', nl: '#Geschiedenis', da: '#Historie', sv: '#Historia', no: '#Historie', es: '#Historia', pt: '#História' };
 const Q = 'format=json&formatversion=2&origin=*&';
 const WP = `https://${WL}.wikipedia.org/w/api.php?` + Q, WV = `https://${VL}.wikivoyage.org/w/api.php?` + Q,
       WS = 'https://de.wikisource.org/w/api.php?' + Q, WD = 'https://www.wikidata.org/w/api.php?' + Q,
@@ -73,10 +73,10 @@ const shortName = t => String(t || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
 const year = v => { const m = /^(-?)0*(\d{1,4})-/.exec(String(v || '')); return m ? (m[1] ? m[2] + ' ' + T('v. Chr.') : m[2]) : ''; };
 
 // ---------- was in der Nähe interessant ist ----------
-const KW = /(château|forteresse|abbaye|cathédrale|église|chapelle|basilique|\btour\b|\bpont\b|musée|moulin|phare|grotte|cascade|gorges|vieille ville|hôtel de ville|ruines|castello|rocca|fortezza|abbazia|monastero|cattedrale|duomo|chiesa|cappella|torre|ponte|museo|mulino|faro|grotta|cascata|centro storico|municipio|rovine|kasteel|burcht|vesting|abdij|klooster|kathedraal|\bkerk|kapel|toren|\bbrug|\bmolen|vuurtoren|waterval|stadhuis|ruïne|\bslot\b|\bborg\b|fæstning|domkirke|kirke|tårn|mølle|fyrtårn|vandfald|rådhus|castle|palace|ruins?\b|fortress|\bfort\b|roman|abbey|monastery|priory|cathedral|minster|church|chapel|basilica|synagogue|tower|\bgate\b|city wall|town wall|bridge|viaduct|monument|memorial|windmill|watermill|\bmill\b|old town|market square|town hall|museum|half-timbered|villa|manor|hillfort|barrow|viewpoint|waterfall|gorge|canyon|\bcaves?\b|vineyard|lighthouse|\block\b|\bmine\b|saltworks|Burg|Schloss|Ruine|Festung|Kastell|Römer|römisch|Kloster|Abtei|Dom\b|Münster|Kirche|Kapelle|Basilika|Stift\b|Wallfahrt|Synagoge|Turm|Tor\b|Stadtmauer|Brücke|Viadukt|Denkmal|Mühle|Altstadt|Marktplatz|Rathaus|Museum|Fachwerk|Palast|Villa|Gutshof|Ringwall|Hügelgrab|Aussicht|Felsen|Wasserfall|Klamm|Schlucht|Höhle|Weinlage|Weinberg|Leuchtturm|Schleuse|Bergwerk|Grube|Saline|Hammer)/i;
-const BAD = /(gare\b|stazione|ferrovia|autoroute|autostrada|snelweg|motorvej|école|scuola|skole|entreprise|azienda|bedrijf|virksomhed|hôpital|ospedale|ziekenhuis|sygehus|stade\b|stadio|liste des|elenco|lijst van|liste over|railway station|train station|railway line|motorway|\bschool|university|company|constituency|list of|nature reserve|airport|transmitter|power station|hospital|stadium|\bhotel|restaurant|Bahnhof|Haltepunkt|Bahnstrecke|Bahnlinie|Straße\b|Autobahn|Bundesstraße|Landesstraße|Kreisstraße|Schule|Gymnasium|Hochschule|Unternehmen|Firma|Verein|Wahlkreis|Verbandsgemeinde|Landkreis|Kreis\b|Liste|Fluss|Bach\b|Naturschutzgebiet|Landschaftsschutz|FFH|Vogelschutz|Flugplatz|Sendeanlage|Sender\b|Kraftwerk|Gewerbegebiet|Stolperstein|Krankenhaus|Klinik|Sportplatz|Stadion|Hotel|Restaurant|Supermarkt|Tankstelle|Haltestelle|Pfarrei|Dekanat|Bistum|Gemarkung|Wüstung|Bushaltestelle|Fußballverein|Sportverein|Fernsehturm|Brauerei|Weingut)/i;
-const PLACE_OK = /\b(ville|bourg|comune|città|paese|gemeente|plaats|stad|dorp|kommune|landsby|købstad|town|city|village|municipality|commune|market town|spa town|Stadt|Gemeinde|Ortsgemeinde|Marktgemeinde|Markt|Dorf|Kleinstadt|Großstadt|Kurort|Hansestadt|Kreisstadt)\b/i;
-const PLACE_SUB = /(quartier|hameau|lieu-dit|frazione|quartiere|località|wijk|buurtschap|gehucht|bydel|district of|quarter of|neighbou?rhood|borough of|suburb|hamlet|Ortsteil|Stadtteil|Ortsbezirk|Ortschaft|Weiler|Stadtbezirk)/i;
+const KW = /(slott|fästning|festning|kloster|domkyrka|kyrka|stavkirke|kapell|\bbro\b|\bbru\b|kvarn|\bfyr\b|grotta|grotte|vattenfall|\bfoss|gamla stan|gamlebyen|castillo|alcázar|fortaleza|abadía|monasterio|catedral|iglesia|capilla|basílica|puente|molino|cueva|casco antiguo|ayuntamiento|ruinas|castelo|mosteiro|abadia|igreja|capela|museu|moinho|farol|gruta|centro histórico|câmara municipal|ruínas|château|forteresse|abbaye|cathédrale|église|chapelle|basilique|\btour\b|\bpont\b|musée|moulin|phare|grotte|cascade|gorges|vieille ville|hôtel de ville|ruines|castello|rocca|fortezza|abbazia|monastero|cattedrale|duomo|chiesa|cappella|torre|ponte|museo|mulino|faro|grotta|cascata|centro storico|municipio|rovine|kasteel|burcht|vesting|abdij|klooster|kathedraal|\bkerk|kapel|toren|\bbrug|\bmolen|vuurtoren|waterval|stadhuis|ruïne|\bslot\b|\bborg\b|fæstning|domkirke|kirke|tårn|mølle|fyrtårn|vandfald|rådhus|castle|palace|ruins?\b|fortress|\bfort\b|roman|abbey|monastery|priory|cathedral|minster|church|chapel|basilica|synagogue|tower|\bgate\b|city wall|town wall|bridge|viaduct|monument|memorial|windmill|watermill|\bmill\b|old town|market square|town hall|museum|half-timbered|villa|manor|hillfort|barrow|viewpoint|waterfall|gorge|canyon|\bcaves?\b|vineyard|lighthouse|\block\b|\bmine\b|saltworks|Burg|Schloss|Ruine|Festung|Kastell|Römer|römisch|Kloster|Abtei|Dom\b|Münster|Kirche|Kapelle|Basilika|Stift\b|Wallfahrt|Synagoge|Turm|Tor\b|Stadtmauer|Brücke|Viadukt|Denkmal|Mühle|Altstadt|Marktplatz|Rathaus|Museum|Fachwerk|Palast|Villa|Gutshof|Ringwall|Hügelgrab|Aussicht|Felsen|Wasserfall|Klamm|Schlucht|Höhle|Weinlage|Weinberg|Leuchtturm|Schleuse|Bergwerk|Grube|Saline|Hammer)/i;
+const BAD = /(järnvägsstation|jernbanestasjon|estación|estação|motorväg|motorvei|autopista|autovía|autoestrada|skola|escuela|escola|företag|empresa|sjukhus|sykehus|stadion|estadio|estádio|lista över|lista de|flygplats|lufthavn|aeropuerto|aeroporto|gare\b|stazione|ferrovia|autoroute|autostrada|snelweg|motorvej|école|scuola|skole|entreprise|azienda|bedrijf|virksomhed|hôpital|ospedale|ziekenhuis|sygehus|stade\b|stadio|liste des|elenco|lijst van|liste over|railway station|train station|railway line|motorway|\bschool|university|company|constituency|list of|nature reserve|airport|transmitter|power station|hospital|stadium|\bhotel|restaurant|Bahnhof|Haltepunkt|Bahnstrecke|Bahnlinie|Straße\b|Autobahn|Bundesstraße|Landesstraße|Kreisstraße|Schule|Gymnasium|Hochschule|Unternehmen|Firma|Verein|Wahlkreis|Verbandsgemeinde|Landkreis|Kreis\b|Liste|Fluss|Bach\b|Naturschutzgebiet|Landschaftsschutz|FFH|Vogelschutz|Flugplatz|Sendeanlage|Sender\b|Kraftwerk|Gewerbegebiet|Stolperstein|Krankenhaus|Klinik|Sportplatz|Stadion|Hotel|Restaurant|Supermarkt|Tankstelle|Haltestelle|Pfarrei|Dekanat|Bistum|Gemarkung|Wüstung|Bushaltestelle|Fußballverein|Sportverein|Fernsehturm|Brauerei|Weingut)/i;
+const PLACE_OK = /\b(tätort|småort|kommun|köping|tettsted|ciudad|pueblo|municipio|localidad|cidade|vila|aldeia|município|freguesia|ville|bourg|comune|città|paese|gemeente|plaats|stad|dorp|kommune|landsby|købstad|town|city|village|municipality|commune|market town|spa town|Stadt|Gemeinde|Ortsgemeinde|Marktgemeinde|Markt|Dorf|Kleinstadt|Großstadt|Kurort|Hansestadt|Kreisstadt)\b/i;
+const PLACE_SUB = /(stadsdel|barrio|pedanía|bairro|quartier|hameau|lieu-dit|frazione|quartiere|località|wijk|buurtschap|gehucht|bydel|district of|quarter of|neighbou?rhood|borough of|suburb|hamlet|Ortsteil|Stadtteil|Ortsbezirk|Ortschaft|Weiler|Stadtbezirk)/i;
 function iconOf(s) {
   if (/Burg|Schloss|Ruine|Festung|Kastell|Palast|Ringwall|Stadtmauer|Tor\b/i.test(s)) return 'castle';
   if (/Kirche|Kloster|Abtei|Dom\b|Münster|Kapelle|Basilika|Stift\b|Wallfahrt|Synagoge/i.test(s)) return 'church';
@@ -94,7 +94,7 @@ async function nearbyPages(lat, lon) {
     return { title: p.title, desc: p.description || '', type: c.type || '', ll: [c.lat, c.lon], q: p.pageprops && p.pageprops.wikibase_item, d: dist([lat, lon], [c.lat, c.lon]) };
   });
 }
-const PLACE_DESC = /^(?:\S+\s)?(ville|comune|città|paese|gemeente|plaats|stad|dorp|kommune|by i|landsby|købstad|town|city|village|municipality|commune|Stadt|Gemeinde|Ortsgemeinde|Marktgemeinde|Markt|Dorf|Kleinstadt|Großstadt|Kurort|Hansestadt|Kreisstadt)\b/i;
+const PLACE_DESC = /^(?:\S+\s)?(tätort|småort|ort i|stad i|tettsted|ciudad|municipio|localidad|pueblo|cidade|município|vila|freguesia|aldeia|ville|comune|città|paese|gemeente|plaats|stad|dorp|kommune|by i|landsby|købstad|town|city|village|municipality|commune|Stadt|Gemeinde|Ortsgemeinde|Marktgemeinde|Markt|Dorf|Kleinstadt|Großstadt|Kurort|Hansestadt|Kreisstadt)\b/i;
 function chooseTown(pages) {
   let c = pages.filter(p => p.type === 'city' && p.d < 9000 && !BAD.test(p.title)).sort((a, b) => a.d - b.d);
   // ohne Ortsangabe in den Koordinaten: nach der Kurzbeschreibung („Stadt im Landkreis …“)
@@ -120,7 +120,7 @@ async function voyage(q) {
   if (!title) return null;
   const j = await J(WV + 'action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&titles=' + enc(title));
   const p = ((j.query && j.query.pages) || [])[0]; if (!p || !p.extract) return null;
-  const secs = sectionsOf(p.extract), intro = paras(secs[0].body) || secs[0].body, bg = paras(sectionText(secs, /^(Hintergrund|Understand|Comprendre|Da sapere|Achtergrond)/i));
+  const secs = sectionsOf(p.extract), intro = paras(secs[0].body) || secs[0].body, bg = paras(sectionText(secs, /^(Hintergrund|Understand|Comprendre|Da sapere|Achtergrond|Förstå|Entender|Comprender|Entenda|Compreender|Conheça)/i));
   const text = pick(intro + ' ' + bg, 4, 620);
   return text.length > 80 ? { title: p.title, text } : null;
 }
@@ -175,7 +175,7 @@ async function load(lat, lon, opt) {
   const town = chooseTown(pages), tName = town ? shortName(town.title) : '';
   const sights = pages.filter(p => p !== town && p.d <= near && !/^(city|adm|country|state|river|waterbody|railwaystation|airport|edu|event)/.test(p.type) && !BAD.test(p.title + ' ' + p.desc) && KW.test(p.title + ' ' + p.desc))
     .sort((a, b) => a.d - b.d).slice(0, opt.maxSights || 3);
-  const legend = pages.find(p => /\b(Sage|Legende|legend|légende|leggenda|legende|sagn)\b/i.test(p.title + ' ' + p.desc) && p.d < 8000 && !sights.includes(p));
+  const legend = pages.find(p => /\b(Sage|Legende|legend|légende|leggenda|legende|sagn|sägen|sägner|leyenda|lenda)\b/i.test(p.title + ' ' + p.desc) && p.d < 8000 && !sights.includes(p));
   const [rTown, rIntro, rVoy, rFacts, rSage] = await Promise.all([
     town ? wpExtracts([town.title], false).catch(() => ({})) : {},
     wpExtracts(sights.concat(legend ? [legend] : []).map(p => p.title), true).catch(() => ({})),
@@ -186,7 +186,7 @@ async function load(lat, lon, opt) {
   const add = it => { if (it.text && it.text.length > 40) items.push(it); };
   if (rVoy) add({ id: 'wv:' + rVoy.title, kind: 'Reiseführer', ic: 'luggage', title: tName, text: rVoy.text, src: SRC.wv, url: `https://${VL}.wikivoyage.org/wiki/` + enc(rVoy.title.replace(/ /g, '_')), ll: town.ll, d: town.d });
   if (town && rTown[town.title]) {
-    const secs = sectionsOf(rTown[town.title]), hist = paras(sectionText(secs, /^(Geschichte|History|Histoire|Storia|Geschiedenis|Historie|Historik)\b/i));
+    const secs = sectionsOf(rTown[town.title]), hist = paras(sectionText(secs, /^(Geschichte|History|Histoire|Storia|Geschiedenis|Historie|Historik|Historia|História)/i));
     const text = pick(hist || paras(secs[0].body), 5, 700);
     add({ id: 'wp:' + town.title + '#G', kind: 'Geschichte', ic: 'history_edu', title: tName, text, src: SRC.wp, url: wpUrl(town.title) + (hist ? (HIST[WL] || '') : ''), ll: town.ll, d: town.d });
   }

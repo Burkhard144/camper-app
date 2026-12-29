@@ -1459,7 +1459,7 @@ const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)'
 const LOC_HELP = IOS
   ? 'Standort freigeben: iPhone-Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites → „Beim Verwenden der App“. Dann die Seite neu laden.'
   : 'Links neben der Adresse auf das Symbol tippen → Berechtigungen → Standort → Zulassen.';
-const DEF = { name:'Mein Wohnmobil', height:3.10, width:2.30, length:8.0, weight:3.5, axle:2.0, margin:0.15,
+const DEF = { name:(window.I18N ? I18N.t('Mein Wohnmobil') : 'Mein Wohnmobil'), height:3.10, width:2.30, length:8.0, weight:3.5, axle:2.0, margin:0.15,
   narrow:true, camsDE:true, appFloat:true, ferry:false, toll:false, miles:false, voice:true, dark:false, profile:'truck' };
 const S = Object.assign({}, DEF, LS.get('navSettings', {}));
 delete S.vHost;   // Version 1.1.6 hatte ein Eingabefeld dafür
