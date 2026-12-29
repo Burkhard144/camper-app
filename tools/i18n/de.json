@@ -7069,14 +7069,6 @@
   "p": false
  },
  {
-  "s": "Weitere Sprachen folgen – more languages coming soon",
-  "files": [
-   "i18n.js"
-  ],
-  "n": 1,
-  "p": false
- },
- {
   "s": "ZIP-Datei nicht lesbar",
   "files": [
    "importe.js",
@@ -8503,7 +8495,7 @@
   "files": [
    "ki.js"
   ],
-  "n": 3,
+  "n": 4,
   "p": false
  },
  {
@@ -8519,7 +8511,7 @@
   "files": [
    "ki.js"
   ],
-  "n": 3,
+  "n": 4,
   "p": false
  },
  {
@@ -16690,7 +16682,7 @@
   "p": false
  },
  {
-  "s": "Deutsch, Englisch, Niederländisch, Französisch, Dänisch, Italienisch, Schwedisch, Norwegisch, Spanisch oder Portugiesisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen",
+  "s": "Deutsch, Englisch, Niederländisch, Französisch, Dänisch, Italienisch, Schwedisch, Norwegisch, Spanisch, Portugiesisch, Finnisch, Kroatisch, Polnisch, Tschechisch oder Russisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache",
   "files": [
    "ueberblick.js"
   ],
@@ -17435,6 +17427,22 @@
   ],
   "n": 1,
   "p": false
+ },
+ {
+  "s": "Windrichtung",
+  "files": [
+   "wetter.js"
+  ],
+  "n": 2,
+  "p": false
+ },
+ {
+  "s": "Windrichtung {0}",
+  "files": [
+   "wetter.js"
+  ],
+  "n": 2,
+  "p": true
  },
  {
   "s": "Markante Wetterwarnung",
@@ -18237,7 +18245,7 @@
   "files": [
    "index.html"
   ],
-  "n": 1,
+  "n": 2,
   "p": false
  },
  {
@@ -23132,15 +23140,7 @@
   "files": [
    "index.html"
   ],
-  "n": 1,
-  "p": true
- },
- {
-  "s": "In {0}: {1}{2}",
-  "files": [
-   "index.html"
-  ],
-  "n": 1,
+  "n": 2,
   "p": true
  },
  {

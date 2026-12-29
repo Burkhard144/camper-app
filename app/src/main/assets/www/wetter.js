@@ -6,7 +6,8 @@ const A = window.App, { esc, $, toast } = A;
 const WMO = A.WMO;
 const dec = v => String(Math.round(v)).replace('-', '−');
 const de1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',').replace('-', '−');
-const DIR = d => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
+// Windrichtung als Kürzel; in anderen Sprachen deren Kürzel (Sprachpaket: „Windrichtung NO“ → „NE“ …)
+const DIR = d => { const k = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((d % 360) + 360) % 360 / 45) % 8], x = window.I18N ? I18N.t('Windrichtung ' + k) : ''; return x && x !== 'Windrichtung ' + k ? x : k; };
 const hm = s => s ? s.slice(11, 16) : '–';
 const hrs = sec => { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); return h + ' h' + (m ? ' ' + m + ' min' : ''); };
 const dayName = (ds, i) => i === 0 ? 'Heute' : i === 1 ? 'Morgen' : new Date(ds + 'T12:00:00').toLocaleDateString(I18N.loc, { weekday: 'short', day: 'numeric', month: 'numeric' });

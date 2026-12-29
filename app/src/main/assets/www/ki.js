@@ -224,11 +224,35 @@ const ML2_KEYS = [[/noedsituation|noedlaege|olycka|ambulans|brandkar|nodsituasjo
   [/vattenpass|nivellera|\bkiler|nivelar|calzos|calcos/, 'nivellier'], [/solpanel|solcell|batteri|placa solar|bateria|painel solar/, 'solar'],
   [/packlista|pakkeliste|lista de equipaje|lista de bagagem/, 'packliste'], [/fordon|kjoretoy|vehiculo|veiculo|hoejd|hoyde|altura/, 'fahrzeug'],
   [/naermaste|i naerheten|naermeste|i naerheten|mas cercan|cerca de aqui|mais proxim|perto/, 'naechste in der naehe'], [/\bvar\b|\bhvor\b|\bdonde\b|\bonde\b/, 'wo']];
-const plainN = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a');
-const enKeys = n => I18N.code === 'de' ? '' : (n = plainN(n), EN_KEYS).concat(['nl', 'fr', 'da', 'it'].includes(I18N.code) ? ML_KEYS : ['sv', 'nb', 'es', 'pt'].includes(I18N.code) ? ML2_KEYS : []).filter(([re]) => re.test(n)).map(x => x[1]).join(' ');
+// Stichwörter auf Finnisch, Kroatisch, Polnisch, Tschechisch und Russisch (klein, ä→ae, ö→oe, ohne Akzente, ł→l, đ→d, й→и, ё→е; Kyrillisch ohne \b)
+const ML3_KEYS = [[/haetae|onnettomuus|ambulanssi|palokunta|hitno|nesreca|hitna pomoc|vatrogas|pogotowie|wypadek|karetka|straz pozarna|nouze|nehoda|zachranka|hasici|tisnov|экстренн|скорая|пожарн|неотложн|дтп/, 'notruf'],
+  [/hajosi|hinaus|tiepalvelu|\bkvar|pokvar|\bslep|vucna|pomoc na cesti|awaria|holowan|laweta|pomoc drogowa|zepsul|porucha|odtah|asistencni sluzb|поломк|сломал|эвакуатор|техпомощ|буксир/, 'panne'],
+  [/rengas|puhjen|\bgum[aeu]\b|probusen|opona|przebit|kapec|kapc|pneumati|pichl|defekt|шина|прокол|колес/, 'reifen'],
+  [/kaasun haju|haisee kaasu|miris plina|mirise plin|smrdi na plin|osjecam plin|curi plin|zapach gazu|czuc gaz|smierdzi gaz|zapach plynu|citim plyn|smrdi plyn|unika plyn|запах газа|пахнет газ|утечка газа/, 'gasgeruch gas'],
+  [/tietulli|tiemaksu|vinjet|cestarin|naplat|oplat[aye]? drogow|oplat[aye]? za autostrad|winiet|\bmyto|mytne|dalnicni znamk|vinet|платн|виньет|оплата проезда/, 'maut'],
+  [/sakko|ylinopeu|nopeuskamer|kazna|prekoracenje brzin|mandat|fotoradar|przekroczenie predkosci|pokuta|prekroceni rychlosti|штраф|превышени/, 'bussgeld'],
+  [/nopeusrajoitu|ogranicenje brzin|ograniczenie predkosci|limit predkosci|rychlostni limit|povolena rychlost|ограничени|разрешенная скорост/, 'tempolimit'],
+  [/saeae|\bsade|ennuste|vrijeme|\bkisa|prognoz|pogoda|deszcz|pocasi|\bdest|predpoved|погод|дожд|прогноз/, 'wetter'],
+  [/leirintaealue|\bkamp\b|autokamp|kemping|pole namiotowe|\bkemp\b|autokemp|кемпинг/, 'campingplatz'],
+  [/matkailuauto|asuntoauto|yoepy|kamper|nocenje|nocleg|obytn|karavan|prespat|автодом|дом на колесах|ночлег|кемпер/, 'stellplatz'],
+  [/tyhjennys|harmaavesi|kasetti|praznjenje|otpadn|zrzut|szara woda|oprozni|vypousten|seda voda|vylevk|слив|серои вод/, 'entsorg'],
+  [/juomavesi|raikasvesi|pitka voda|voda za pice|woda pitna|swieza woda|pitna voda|питьев/, 'frischwasser'],
+  [/kaasupullo|plinsk|butla|plynova lahev|propan|баллон/, 'gasflasche'],
+  [/huoltoasema|bensa|polttoaine|tankata|benzinsk|gorivo|crpk|stacja paliw|paliw|tankowa|cerpaci stanic|benzink|natankova|palivo|заправк|азс|бензин|топлив|дизел/, 'tankstelle'],
+  [/kauppa|supermarket|trgovin|ducan|sklep|zakupy|obchod|potravin|\bnakup|магазин|продукт|супермаркет/, 'supermarkt'], [/korjaamo|mekaanik|servis|mehanicar|radionic|warsztat|mechanik|автосервис|мастерск|механик/, 'werkstatt'],
+  [/vessa|kaeymaelae|toalet|lazienk|zachod|туалет/, 'toilette'], [/apteek|ljekarn|apteka|lekarn|аптек/, 'apotheke'], [/sairaala|paeivystys|bolnic|szpital|nemocnic|больниц/, 'krankenhaus'],
+  [/poliisi|policij|policj|policie|полици/, 'polizei'], [/parkkipaikka|pysaekoeinti|parkki|parking|parkiralist|parkowan|parkovist|parkovan|парковк|стоянк/, 'parkplatz'], [/museo|muzej|muzeum|музе/, 'museum'],
+  [/linna|dvorac|utvrd|tvrdav|zamek|twierdz|\bhrad|zamk|замок|крепост/, 'burg'], [/uimaranta|\branta|\bplaz|kupalist|kapielisk|koupalist|пляж/, 'badesee'], [/koira|\bpas\b|\bpsa\b|\bpsi\b|\bpies\b|\bpsem\b|\bpes\b|собак/, 'hundestrand'],
+  [/naehtaevyy|mitae naehdae|znamenitost|sto vidjeti|zabytk|atrakcj|co zobaczyc|pametihodnost|pamatk|co videt|достопримечательн|что посмотреть/, 'sehenswuerd'], [/kaeaennae|kaeaentae|prevedi|prijevod|przetlumacz|tlumacz|preloz|preklad|перевед|перевод/, 'uebersetz'],
+  [/vaaitu|vaakasuor|kiila|nivelir|libela|klinov|poziomowan|poziomic|\bkliny|vyrovnan|vodovah|выравнива|уровен|клин/, 'nivellier'], [/aurinkopaneel|\bakku|solar|baterij|akumulator|panel sloneczn|fotowoltai|bateri|solarn|солнечн|аккумулятор|батаре/, 'solar'],
+  [/pakkauslista|pakiranj|lista pakowania|spakowa|seznam veci|baleni|список вещеи|что взять/, 'packliste'], [/ajoneuvo|korkeus|vozil|visina|pojazd|wysokosc|vozidl|vyska|транспорт|высот/, 'fahrzeug'],
+  [/laehin|laehellae|laeheltae|najbliz|u blizini|w poblizu|niedaleko|nejblizsi|v okoli|pobliz|ближаиш|рядом|поблизост/, 'naechste in der naehe'], [/missae|\bgdje\b|\bgdzie\b|\bkde\b|где/, 'wo']];
+const plainN = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a').replace(/ł/g, 'l').replace(/đ/g, 'd');
+const enKeys = n => I18N.code === 'de' ? '' : (n = plainN(n), EN_KEYS).concat(['nl', 'fr', 'da', 'it'].includes(I18N.code) ? ML_KEYS : ['sv', 'nb', 'es', 'pt'].includes(I18N.code) ? ML2_KEYS : ['fi', 'hr', 'pl', 'cs', 'ru'].includes(I18N.code) ? ML3_KEYS : []).filter(([re]) => re.test(n)).map(x => x[1]).join(' ');
 async function helper(q) {
   const n0 = norm(q), n = (I18N.code === 'de' ? n0 : n0.replace(/camping-?cars?/g, 'wohnmobil') + ' ' + enKeys(n0));   // frz. „camping-car“ = Wohnmobil, nicht Campingplatz
-  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim()) || (I18N.code !== 'de' && /^(help|hello|hi|hey|what can you do|how do you work|hallo|hulp|wat kun je|bonjour|salut|aide|que sais-tu faire|hej|hjaelp|hvad kan du|ciao|aiuto|cosa sai fare|hjaelp|vad kan du|hei|hjelp|hva kan du|hola|ayuda|que puedes hacer|qué puedes hacer|olá|ola|ajuda|o que podes fazer|o que você pode fazer)\b/.test(plainN(n0).trim().replace(/^¿/, '')))) return { html: HELP, acts: [] };
+  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim()) || (I18N.code !== 'de' && /^(help|hello|hi|hey|what can you do|how do you work|hallo|hulp|wat kun je|bonjour|salut|aide|que sais-tu faire|hej|hjaelp|hvad kan du|ciao|aiuto|cosa sai fare|hjaelp|vad kan du|hei|hjelp|hva kan du|hola|ayuda|que puedes hacer|qué puedes hacer|olá|ola|ajuda|o que podes fazer|o que você pode fazer)\b/.test(plainN(n0).trim().replace(/^¿/, ''))
+    || /^(moi|apua|ohje|mitae osaat( tehdae)?|bok|zdravo|pomoc|sto znas|sto mozes|czesc|dzien dobry|co umiesz|ahoj|dobry den|napoveda|co umis|привет|помощь|что ты умеешь|что умеешь|здравствуи(те)?)[\s!?.]*$/.test(plainN(n0).trim()))) return { html: HELP, acts: [] };
   const man = A.manual ? A.manual.find(n) : [];
   if (man.length && man[0].id === 'gas') return manual(man);
   if (/notruf|notfall|unfall|krankenwagen|rettungsdienst|feuerwehr|\b112\b|polizei.*(nummer|rufen|anrufen)|notrufnummer/.test(n)) return sos(n);
@@ -242,7 +266,8 @@ async function helper(q) {
   if (/tempolimit|wie schnell darf|hoechstgeschwindigkeit|geschwindigkeitsbegrenzung/.test(n)) return speed(n);
   if (/wetter|regen|regnet|temperatur|\bsonne|\bwind|gewitter|vorhersage|wie warm|wie kalt|\bfrost/.test(n)) return weather();
   const rt = q.match(/(?:route|navigation|navi|fahr(?:e|en)?|wie komme ich|wie weit ist es|bring mich)\b.*?\b(?:nach|zu|zum|zur|bis)\s+(.{2,60})$/i)
-    || (I18N.code !== 'de' ? q.match(/(?:^|\s)(?:route|navigate|directions|drive|take me|how do i get|how far is it|rijd|navigeer|itin[ée]raire|aller|conduis|kør|kor|rute|vej|percorso|portami|naviga|kör|navigera|vägen|kjør|naviger|veien|llévame|llevame|ir|navegar|ruta|conducir|leva-me|leve-me|rota)(?=\s).*?\s(?:to|naar|vers|a|à|au|til|till|per|para|hacia)\s+(.{2,60})$/i) : null);
+    || (I18N.code !== 'de' ? q.match(/(?:^|\s)(?:route|navigate|directions|drive|take me|how do i get|how far is it|rijd|navigeer|itin[ée]raire|aller|conduis|kør|kor|rute|vej|percorso|portami|naviga|kör|navigera|vägen|kjør|naviger|veien|llévame|llevame|ir|navegar|ruta|conducir|leva-me|leve-me|rota|vozi|navigiraj|odvedi me|jedź|jedz|nawiguj|trasa|zabierz mnie|prowadź|prowadz|jeď|jed|naviguj|cesta|vezmi mě|vezmi me|маршрут|поехали|едем|отвези меня|проложи|навигация|как добраться)(?=\s).*?\s(?:to|naar|vers|a|à|au|til|till|per|para|hacia|do|u|w|v|в|до|к)\s+(.{2,60})$/i)
+      || (I18N.code === 'fi' ? q.replace(/(\S{3,}?)(?:iin|hin|een|seen|aan|ään|lle|ille)$/i, '$1').match(/^(?:aja|navigoi|reitti|vie minut|opasta|ajo-ohjeet)\s+(?:kohteeseen\s+)?(.{2,60})$/i) : null) : null);
   if (rt && !(placeHit && /naechst|in der naehe/.test(n))) return route(rt[1].replace(/[?!.]+$/, '').trim());
   if (placeHit) return places(placeHit[1], n, q);
   const tl = TOOLS.find(([re]) => re.test(n));

@@ -26,7 +26,7 @@ const LANGS = [
   ['cs', 'Čeština', 'cs-CZ', 'cs-CZ', 'cs', ''],
   ['ru', 'Русский', 'ru-RU', 'ru-RU', 'ru', '']];
 // Sprachpakete, die schon fertig sind (weitere folgen)
-const READY = ['de', 'en', 'nl', 'fr', 'da', 'it', 'sv', 'nb', 'es', 'pt'];
+const READY = ['de', 'en', 'nl', 'fr', 'da', 'it', 'sv', 'nb', 'es', 'pt', 'fi', 'hr', 'pl', 'cs', 'ru'];
 const KEY = 'camper.lang';
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return typeof v === 'string' ? v : null; } catch (e) { return null; } };
 let chosen = read();
@@ -60,7 +60,16 @@ function add(dict) {
   P.sort((a, b) => b.len - a.len);
   cache.clear();
 }
-const LETTER = /[A-Za-zÄÖÜäöüß]/, WORD = /[A-Za-zÄÖÜäöüß]{2}/, PH = /\{(\d+)(?:\|([^|}]*)(?:\|([^}]*))?)?\}/g;
+const LETTER = /[A-Za-zÄÖÜäöüß]/, WORD = /[A-Za-zÄÖÜäöüß]{2}/, PH = /\{(\d+)(?:#([^}]*)|\|([^|}]*)(?:\|([^}]*))?)?\}/g;
+// Mehrzahl nach den Regeln der Sprache: {0#one=минута|few=минуты|many=минут|other=минуты} – die Zahl steckt in {0}
+let PR = null; try { PR = new Intl.PluralRules(L[2]); } catch (e) {}
+const UNITS = code === 'ru' ? { 'km/h': 'км/ч', km: 'км', m: 'м', t: 'т', h: 'ч' } : null;
+function plural(c, forms) {
+  const f = {}; for (const x of forms.split('|')) { const i = x.indexOf('='); if (i > 0) f[x.slice(0, i)] = x.slice(i + 1); }
+  const m = String(c).match(/\d+(?:[.,]\d+)?/), n = m ? parseFloat(m[0].replace(',', '.')) : NaN;
+  let cat = 'other'; try { if (PR && !isNaN(n)) cat = PR.select(n); } catch (e) {}
+  return f[cat] != null ? f[cat] : f.other != null ? f.other : f.many != null ? f.many : '';
+}
 function tr(s, depth) {
   let v = D[s]; if (v != null) return v;
   // Satzanfang groß geschrieben („In deiner Nähe …“), im Paket klein
@@ -73,8 +82,9 @@ function tr(s, depth) {
     const m = p.re.exec(s); if (!m) continue;
     let bad = 0;
     // {0} = Wert (übersetzt), {1|s} = „s“ wenn {1} nicht leer ist, {1|a|b} = sonst „b“ (Mehrzahl-Endungen)
-    const out = p.out.replace(PH, (_, i, a, b) => {
+    const out = p.out.replace(PH, (_, i, pf, a, b) => {
       const g = p.map[i], c = g == null || g < 0 ? '' : (m[g] || '');
+      if (pf !== undefined) return plural(c, pf);
       if (a !== undefined) return c ? a : (b || '');
       if (!c) return '';
       const y = part(c, depth + 1); if (y === c && WORD.test(c)) bad++;
@@ -93,6 +103,8 @@ function tr(s, depth) {
   // Satzzeichen am Ende oder Anfang
   const m = s.match(/^([„“"'(\[]*)(.*?)([:.!?…,;)\]“"']*)$/);
   if (m && (m[1] || m[3]) && m[2]) { const y = D[m[2]]; if (y != null) return m[1] + y + m[3]; }
+  // Einheiten hinter Zahlen in kyrillischer Schrift („12 km“ → „12 км“)
+  if (UNITS) { const u = s.match(/^([\d\s.,–-]*\d) ?(km\/h|km|m|t|h)$/); if (u) return u[1] + '\u00a0' + UNITS[u[2]]; }
   return null;
 }
 // Teilstück übersetzen, Leerzeichen am Rand behalten
@@ -101,7 +113,7 @@ function part(c, depth) {
   const y = tr(m[2], depth); return y == null ? c : m[1] + y + m[3];
 }
 // Text mit Platzhaltern bauen: fmt('{0} wurde {1} erwähnt.', a, b) – übersetzt, wenn das Sprachpaket die Vorlage kennt
-function fmt(key, ...a) { const k = norm(String(key)), v = code !== 'de' && FMT[k] != null ? FMT[k] : k; return v.replace(PH, (_, i, x, y) => { const c = a[i] != null ? String(a[i]) : ''; return x !== undefined ? (c ? x : (y || '')) : c; }); }
+function fmt(key, ...a) { const k = norm(String(key)), v = code !== 'de' && FMT[k] != null ? FMT[k] : k; return v.replace(PH, (_, i, pf, x, y) => { const c = a[i] != null ? String(a[i]) : ''; return pf !== undefined ? plural(c, pf) : x !== undefined ? (c ? x : (y || '')) : c; }); }
 function t(s) {
   if (code === 'de' || s == null) return s;
   s = String(s);
@@ -213,7 +225,6 @@ function pick(first) {
   const ready = LANGS.filter(x => READY.includes(x[0]));
   box.innerHTML = `<div class="ip"><h2>Sprache / Language</h2><p class="ipsub">Wähle die Sprache der App<br>Choose the app language</p>
     <div class="ipl">${ready.map(x => `<button type="button" data-l="${x[0]}" class="${x[0] === pre ? 'on' : ''}" aria-pressed="${x[0] === pre}" lang="${x[0]}">${x[1]}</button>`).join('')}</div>
-    <p class="ipn">Weitere Sprachen folgen – more languages coming soon</p>
     ${first ? '' : `<button type="button" class="ipx" data-x>${code === 'de' ? 'Abbrechen' : (D['Abbrechen'] || 'Cancel')}</button>`}</div>`;
   document.head.appendChild(st);
   (document.body || document.documentElement).appendChild(box);

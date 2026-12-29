@@ -526,7 +526,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         "pt" to listOf("Sem permissão de localização o mapa não pode mostrar onde estás", "Escolher ficheiro",
             "Prime voltar outra vez para sair", "Não é possível abrir a app", "Não é possível imprimir", "Não é possível guardar",
             "Partilhar", "Não é possível partilhar", "Nenhuma app adequada encontrada", "Não é possível abrir", "Guardar ou partilhar",
-            "Não é possível partilhar", "Este idioma falta na síntese de voz do telemóvel", "Guardado na pasta «Download»: ", "Guardado: "))
+            "Não é possível partilhar", "Este idioma falta na síntese de voz do telemóvel", "Guardado na pasta «Download»: ", "Guardado: "),
+        "fi" to listOf("Ilman sijaintilupaa kartta ei voi näyttää sijaintiasi", "Valitse tiedosto",
+            "Paina takaisin uudelleen poistuaksesi", "Sovellusta ei voi avata", "Tulostus ei onnistu", "Tallennus ei onnistu",
+            "Jaa", "Jakaminen ei onnistu", "Sopivaa sovellusta ei löytynyt", "Avaaminen ei onnistu", "Tallenna tai jaa",
+            "Jakaminen ei onnistu", "Tämä kieli puuttuu puhelimen puhesynteesistä", "Tallennettu kansioon ”Download”: ", "Tallennettu: "),
+        "hr" to listOf("Bez dopuštenja za lokaciju karta ne može prikazati gdje se nalaziš", "Odaberi datoteku",
+            "Pritisni natrag još jednom za izlaz", "Aplikacija se ne može otvoriti", "Ispis nije moguć", "Spremanje nije moguće",
+            "Podijeli", "Dijeljenje nije moguće", "Nije pronađena odgovarajuća aplikacija", "Otvaranje nije moguće", "Spremi ili podijeli",
+            "Dijeljenje nije moguće", "Ovaj jezik nedostaje u sintezi govora telefona", "Spremljeno u mapu „Download”: ", "Spremljeno: "),
+        "pl" to listOf("Bez zgody na lokalizację mapa nie pokaże, gdzie jesteś", "Wybierz plik",
+            "Naciśnij wstecz jeszcze raz, aby wyjść", "Nie można otworzyć aplikacji", "Drukowanie nie jest możliwe", "Zapisywanie nie jest możliwe",
+            "Udostępnij", "Udostępnianie nie jest możliwe", "Nie znaleziono odpowiedniej aplikacji", "Otwarcie nie jest możliwe", "Zapisz lub udostępnij",
+            "Udostępnianie nie jest możliwe", "Tego języka brakuje w syntezie mowy telefonu", "Zapisano w folderze „Download”: ", "Zapisano: "),
+        "cs" to listOf("Bez povolení polohy mapa nemůže ukázat, kde jsi", "Vybrat soubor",
+            "Pro ukončení stiskni znovu zpět", "Aplikaci nelze otevřít", "Tisk není možný", "Uložení není možné",
+            "Sdílet", "Sdílení není možné", "Nebyla nalezena vhodná aplikace", "Otevření není možné", "Uložit nebo sdílet",
+            "Sdílení není možné", "Tento jazyk chybí v hlasovém výstupu telefonu", "Uloženo do složky „Download“: ", "Uloženo: "),
+        "ru" to listOf("Без доступа к геолокации карта не может показать, где вы находитесь", "Выбрать файл",
+            "Нажмите «Назад» ещё раз, чтобы выйти", "Не удаётся открыть приложение", "Печать невозможна", "Сохранение невозможно",
+            "Поделиться", "Невозможно поделиться", "Подходящее приложение не найдено", "Не удаётся открыть", "Сохранить или поделиться",
+            "Невозможно поделиться", "Этого языка нет в синтезе речи телефона", "Сохранено в папку «Download»: ", "Сохранено: "))
     private fun tx(s: String): String {
         if (appLang.startsWith("de")) return s
         val l = txL[appLang.take(2)] ?: txL.getValue("en")

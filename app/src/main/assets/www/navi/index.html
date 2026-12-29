@@ -4524,8 +4524,8 @@ function navStep(){
   // zusätzliche frühe Ansage auf schnellen Straßen (ab ca. 60 km/h), etwa 2 km vorher
   if (early && sp0>16.5){ const farD=Math.min(2600, Math.max(1500, sp0*65));
     if (dmE<=farD && dmE>alertD*1.4 && !nav.spoken[key+'f']){ nav.spoken[key+'f']=1; say('In '+spokenDist(dm)+': '+(m.verbal_transition_alert_instruction||m.verbal_pre_transition_instruction||m.instruction)); } }
-  if (dmE<=pre && !nav.spoken[key+'p']){ nav.spoken[key+'p']=1; nav.spoken[key+'a']=1; const lh=laneHintFor(mi); say((m.verbal_pre_transition_instruction||m.instruction)+(lh?' '+lh+'.':'')); }
-  else if (dmE<=alertD && dmE>pre*1.6 && !nav.spoken[key+'a']){ nav.spoken[key+'a']=1; const lh=laneHintFor(mi); say('In '+spokenDist(dm)+': '+(m.verbal_transition_alert_instruction||m.verbal_pre_transition_instruction||m.instruction)+(lh?' '+lh+'.':'')); }
+  if (dmE<=pre && !nav.spoken[key+'p']){ nav.spoken[key+'p']=1; nav.spoken[key+'a']=1; const lh=laneHintFor(mi); say((window.I18N?I18N.t(m.verbal_pre_transition_instruction||m.instruction):(m.verbal_pre_transition_instruction||m.instruction))+(lh?' '+lh+'.':'')); }
+  else if (dmE<=alertD && dmE>pre*1.6 && !nav.spoken[key+'a']){ nav.spoken[key+'a']=1; const lh=laneHintFor(mi); { const sx='In '+spokenDist(dm)+': '+(m.verbal_transition_alert_instruction||m.verbal_pre_transition_instruction||m.instruction); say((window.I18N?I18N.t(sx):sx)+(lh?' '+lh+'.':'')); } }
   // Restzeit
   const remT=R.time*(rem/R.total);
   const tDelay=(R.traffic||[]).filter(t=>t.along+(t.len||0)>R.along).reduce((s2,t)=>s2+(t.delay||0),0);
@@ -4747,7 +4747,7 @@ function laneText(info, lv){
   if (cont && n-c>=2 && idx[0]>0 && idx[c-1]<n-1) return `Die mittleren Spuren ${verb}`;
   return '';
 }
-function laneHintFor(mi){ const info=R&&R.lanes&&R.lanes.get(mi); if (!info) return ''; return laneText(info, laneValid(info)); }
+function laneHintFor(mi){ const info=R&&R.lanes&&R.lanes.get(mi); if (!info) return ''; const s=laneText(info, laneValid(info)); return window.I18N ? I18N.t(s) : s; }
 function updateLanes(mi, dm){
   const box=$('#lanes'), info=R.lanes&&R.lanes.get(mi), m=R.man[mi];
   const reach = isRamp(m&&m.type) || (m&&m.type===22) ? 2000 : 700;

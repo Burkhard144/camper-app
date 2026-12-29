@@ -24,7 +24,7 @@ for f in sorted(SRC.glob('*.json')):
     if f.stem in ('de', 'package', 'package-lock'): continue
     d = json.loads(f.read_text(encoding='utf-8'))
     for k, v in d.items():
-        a = sorted(set(re.findall(r'\{(\d+)\}', k))); b = sorted(set(re.findall(r'\{(\d+)(?:\|[^}]*)?\}', v)))
+        a = sorted(set(re.findall(r'\{(\d+)\}', k))); b = sorted(set(re.findall(r'\{(\d+)(?:[|#][^}]*)?\}', v)))
         if a != b: print(f'Hinweis {f.stem}: Platzhalter passen nicht:', k[:60], '→', v[:60])
     js = (f'/* Camper App – Sprachpaket „{f.stem}“ (erzeugt von tools/sprachpaket_bauen.py aus tools/i18n/{f.name} – dort ändern) */\n'
           'I18N.add(' + json.dumps(d, ensure_ascii=False, indent=0, sort_keys=True) + ');\n')
