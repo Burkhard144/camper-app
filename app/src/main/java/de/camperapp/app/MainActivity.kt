@@ -360,7 +360,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (!ttsReady || text.isNullOrBlank()) return false
             val r = t.setLanguage(Locale.forLanguageTag(lang ?: appLang))
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                val msg = if (appLang.startsWith("de")) "Diese Sprache fehlt in der Sprachausgabe des Handys" else "This language is missing in the phone's text-to-speech"
+                val msg = tx("Diese Sprache fehlt in der Sprachausgabe des Handys")
                 runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
                 setTtsLang(null); return true
             }
@@ -485,18 +485,38 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, tx(msg), Toast.LENGTH_SHORT).show() }
 
     /** Meldungen der App selbst in der gewählten Sprache (sonst Deutsch; Englisch für alle anderen Sprachen) */
-    private val txEn = mapOf(
-        "Ohne Standortfreigabe zeigt die Karte deinen Standort nicht" to "Without location permission the map cannot show your location",
-        "Datei wählen" to "Choose file", "Zum Beenden nochmal zurück drücken" to "Press back again to exit",
-        "App lässt sich nicht öffnen" to "The app cannot be opened", "Drucken nicht möglich" to "Printing is not possible",
-        "Speichern nicht möglich" to "Saving is not possible", "Teilen" to "Share", "Teilen ist nicht möglich" to "Sharing is not possible",
-        "Keine passende App gefunden" to "No suitable app found", "Öffnen nicht möglich" to "Opening is not possible",
-        "Speichern oder teilen" to "Save or share", "Teilen nicht möglich" to "Sharing is not possible")
+    // Eigene Meldungen der App in der Sprache der App (die Weboberfläche übersetzt i18n.js)
+    private val txKeys = listOf("Ohne Standortfreigabe zeigt die Karte deinen Standort nicht", "Datei wählen",
+        "Zum Beenden nochmal zurück drücken", "App lässt sich nicht öffnen", "Drucken nicht möglich", "Speichern nicht möglich",
+        "Teilen", "Teilen ist nicht möglich", "Keine passende App gefunden", "Öffnen nicht möglich", "Speichern oder teilen",
+        "Teilen nicht möglich", "Diese Sprache fehlt in der Sprachausgabe des Handys", "Gespeichert im Ordner „Download“: ", "Gespeichert: ")
+    private val txL = mapOf(
+        "en" to listOf("Without location permission the map cannot show your location", "Choose file",
+            "Press back again to exit", "The app cannot be opened", "Printing is not possible", "Saving is not possible",
+            "Share", "Sharing is not possible", "No suitable app found", "Opening is not possible", "Save or share",
+            "Sharing is not possible", "This language is missing in the phone's text-to-speech", "Saved in the \"Download\" folder: ", "Saved: "),
+        "nl" to listOf("Zonder locatietoestemming kan de kaart je locatie niet tonen", "Bestand kiezen",
+            "Druk nogmaals op terug om af te sluiten", "De app kan niet worden geopend", "Afdrukken is niet mogelijk", "Opslaan is niet mogelijk",
+            "Delen", "Delen is niet mogelijk", "Geen geschikte app gevonden", "Openen is niet mogelijk", "Opslaan of delen",
+            "Delen is niet mogelijk", "Deze taal ontbreekt in de spraakuitvoer van de telefoon", "Opgeslagen in de map „Download”: ", "Opgeslagen: "),
+        "fr" to listOf("Sans autorisation de localisation, la carte ne peut pas afficher votre position", "Choisir un fichier",
+            "Appuyez encore sur retour pour quitter", "Impossible d'ouvrir l'appli", "Impression impossible", "Enregistrement impossible",
+            "Partager", "Partage impossible", "Aucune appli adaptée trouvée", "Ouverture impossible", "Enregistrer ou partager",
+            "Partage impossible", "Cette langue manque dans la synthèse vocale du téléphone", "Enregistré dans le dossier « Download » : ", "Enregistré : "),
+        "da" to listOf("Uden placeringstilladelse kan kortet ikke vise din position", "Vælg fil",
+            "Tryk tilbage igen for at afslutte", "Appen kan ikke åbnes", "Udskrivning er ikke mulig", "Gemning er ikke mulig",
+            "Del", "Deling er ikke mulig", "Ingen passende app fundet", "Åbning er ikke mulig", "Gem eller del",
+            "Deling er ikke mulig", "Dette sprog mangler i telefonens taleoutput", "Gemt i mappen \"Download\": ", "Gemt: "),
+        "it" to listOf("Senza autorizzazione alla posizione la mappa non può mostrare dove sei", "Scegli file",
+            "Premi di nuovo indietro per uscire", "Impossibile aprire l'app", "Stampa non possibile", "Salvataggio non possibile",
+            "Condividi", "Condivisione non possibile", "Nessuna app adatta trovata", "Apertura non possibile", "Salva o condividi",
+            "Condivisione non possibile", "Questa lingua manca nella sintesi vocale del telefono", "Salvato nella cartella «Download»: ", "Salvato: "))
     private fun tx(s: String): String {
         if (appLang.startsWith("de")) return s
-        txEn[s]?.let { return it }
-        if (s.startsWith("Gespeichert im Ordner „Download“: ")) return "Saved in the \"Download\" folder: " + s.removePrefix("Gespeichert im Ordner „Download“: ")
-        if (s.startsWith("Gespeichert: ")) return "Saved: " + s.removePrefix("Gespeichert: ")
+        val l = txL[appLang.take(2)] ?: txL.getValue("en")
+        val i = txKeys.indexOf(s)
+        if (i >= 0) return l[i]
+        for (k in txKeys.size - 2 until txKeys.size) if (s.startsWith(txKeys[k])) return l[k] + s.removePrefix(txKeys[k])
         return s
     }
 

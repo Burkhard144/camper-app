@@ -59,7 +59,7 @@ const S = [
   ]],
   ['shield', 'Daten & Einstellungen', [
     ['Alles an einer Stelle', 'Fahrzeug, Umkreis, Leistungen, Filter, Kartenart, Nachtmodus, Ort-Karte immer aufgeklappt, Knöpfe zurücksetzen', 'Reise → Daten → Einstellungen', 1],
-    ['Sprache der App', 'Deutsch oder Englisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen', 'Einstellungen → Sprache', 1],
+    ['Sprache der App', 'Deutsch, Englisch, Niederländisch, Französisch, Dänisch oder Italienisch, beim ersten Start gewählt – Oberfläche, Ansagen, Ortsnamen auf der Karte, Wikipedia und Ortsgeschichten in dieser Sprache. Weitere Sprachen folgen', 'Einstellungen → Sprache', 1],
     ['Sicherung', 'Alle Daten in eine Datei (Google Drive oder Downloads) und auf einem neuen Handy zurückholen', 'Reise → Daten → Sicherung', 1],
     ['Eigene Schlüssel (freiwillig)', 'Mehr Karten und scharfes Luftbild (MapTiler, Mapy.com), Spritpreise (Tankerkönig), Straßenansicht-Fotos (Mapillary) – nur wer möchte', 'Einstellungen → Eigene Schlüssel', 1],
     ['Kostenlos und ohne Anmeldung', 'Keine Werbung, kein Konto, kein eigener Server. Deine Daten bleiben auf deinem Handy', 'Einstellungen → Quellen & Rechtliches'],

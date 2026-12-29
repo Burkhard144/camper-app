@@ -184,10 +184,30 @@ const EN_KEYS = [[/emergenc|accident|ambulance|fire brigade|police number/, 'not
   [/solar|battery/, 'solar'], [/packing list|what to pack/, 'packliste'], [/check ?list|before (leaving|departure)/, 'checkliste'], [/diary|journal|logbook/, 'tagebuch'],
   [/\bmot\b|inspection|service due|gas check/, 'tuev'], [/holidays?\b|peak season/, 'ferien'], [/wish ?list|saved places/, 'wunschliste'], [/my places/, 'meine plaetze'],
   [/vehicle|dimensions|weight|height|width/, 'fahrzeug'], [/nearest|near me|nearby|closest|around here/, 'naechste in der naehe'], [/\bwhere\b/, 'wo']];
-const enKeys = n => I18N.code === 'de' ? '' : EN_KEYS.filter(([re]) => re.test(n)).map(x => x[1]).join(' ');
+// Stichwörter auf Holländisch, Französisch, Dänisch und Italienisch (Text ist schon klein und ohne Akzente: norm())
+const ML_KEYS = [[/noodgeval|ongeluk|ambulance|urgence|accident|pompiers|samu|nodsituation|ulykke|ambulance|emergenza|incidente|ambulanza|pronto soccorso/, 'notruf'],
+  [/pech|pechhulp|wegenwacht|sleepdienst|panne|depannage|remorquage|nedbrud|vejhjaelp|bugsering|guasto|soccorso stradale|carro attrezzi/, 'panne'],
+  [/lekke band|band lek|crevaison|pneu creve|punktering|daek|foratura|gomma bucata|pneumatico/, 'reifen'], [/gaslucht|ruik gas|odeur de gaz|lugter af gas|gaslugt|odore di gas|puzza di gas/, 'gasgeruch gas'],
+  [/\btol\b|vignet|peage|bompenge|afgift|pedaggio|casello/, 'maut'], [/boete|flitspaal|amende|\bradar\b(?! de pluie| meteo| pioggia)|\bbode\b|fartbode|multa|autovelox/, 'bussgeld'],
+  [/maximumsnelheid|snelheidslimiet|limitation de vitesse|vitesse maximale|hastighedsgraense|fartgraense|limite di velocita/, 'tempolimit'],
+  [/weer\b|regen|voorspelling|meteo|pluie|prevision|vejr|regn|vejrudsigt|tempo che fa|pioggia|previsioni/, 'wetter'],
+  [/camping(?!-car)|campeggio|campingplads/, 'campingplatz'], [/camperplaats|overnachten|\baire\b|camping-car|stationnement camping-car|bivouac|autocamperplads|overnatning|area sosta|sosta camper|pernottare/, 'stellplatz'],
+  [/lozen|stortplaats|vidange|eaux grises|cassette|tomning|toemning|spildevand|scarico|acque grigie|camper service/, 'entsorg'],
+  [/drinkwater|vers water|eau potable|drikkevand|frisk vand|acqua potabile/, 'frischwasser'], [/\blpg\b|gpl|autogas/, 'lpg'],
+  [/gasfles|bouteille de gaz|gasflaske|bombola/, 'gasflasche'], [/tankstation|benzine|station.service|essence|tankstation|benzin|diesel|distributore|benzinaio|carburante/, 'tankstelle'],
+  [/supermarkt|winkel|boodschappen|supermarche|courses|supermarked|indkob|supermercato|spesa/, 'supermarkt'], [/garage|werkplaats|mecanicien|vaerksted|mekaniker|officina|meccanico/, 'werkstatt'],
+  [/toilet|wc|toilette|toilet|bagno|gabinetto/, 'toilette'], [/apotheek|pharmacie|apotek|farmacia/, 'apotheke'], [/ziekenhuis|hopital|sygehus|hospital|ospedale/, 'krankenhaus'],
+  [/politie|police|gendarmerie|politi|polizia|carabinieri/, 'polizei'], [/parkeerplaats|parking|parkering|parcheggio/, 'parkplatz'], [/museum|musee|museo/, 'museum'],
+  [/kasteel|chateau|slot|castello/, 'burg'], [/strand|plage|baignade|badested|spiaggia/, 'badesee'], [/hond|chien|hund|cane/, 'hundestrand'],
+  [/bezienswaardig|attractie|a voir|a visiter|seevaerdig|attraktion|da vedere|attrazioni/, 'sehenswuerd'], [/vertalen|traduire|oversaet|tradurre/, 'uebersetz'],
+  [/waterpas|nivelleren|niveau|cales|vaterpas|livella|cunei/, 'nivellier'], [/zonnepaneel|batterij|solaire|batterie|solcelle|batteri|pannello solare|batteria/, 'solar'],
+  [/paklijst|liste de bagages|pakkeliste|lista bagagli/, 'packliste'], [/voertuig|vehicule|koretoj|veicolo|hoogte|hauteur|hojde|altezza/, 'fahrzeug'],
+  [/dichtstbij|in de buurt|plus proche|a proximite|naermeste|i naerheden|piu vicino|qui vicino/, 'naechste in der naehe'], [/\bwaar\b|\bou\b|\bhvor\b|\bdove\b/, 'wo']];
+const plainN = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a');
+const enKeys = n => I18N.code === 'de' ? '' : (n = plainN(n), EN_KEYS).concat(['nl', 'fr', 'da', 'it'].includes(I18N.code) ? ML_KEYS : []).filter(([re]) => re.test(n)).map(x => x[1]).join(' ');
 async function helper(q) {
-  const n0 = norm(q), n = n0 + (I18N.code === 'de' ? '' : ' ' + enKeys(n0));
-  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim()) || (I18N.code !== 'de' && /^(help|hello|hi|hey|what can you do|how do you work)\b/.test(n0.trim()))) return { html: HELP, acts: [] };
+  const n0 = norm(q), n = (I18N.code === 'de' ? n0 : n0.replace(/camping-?cars?/g, 'wohnmobil') + ' ' + enKeys(n0));   // frz. „camping-car“ = Wohnmobil, nicht Campingplatz
+  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim()) || (I18N.code !== 'de' && /^(help|hello|hi|hey|what can you do|how do you work|hallo|hulp|wat kun je|bonjour|salut|aide|que sais-tu faire|hej|hjaelp|hvad kan du|ciao|aiuto|cosa sai fare)\b/.test(n0.trim()))) return { html: HELP, acts: [] };
   const man = A.manual ? A.manual.find(n) : [];
   if (man.length && man[0].id === 'gas') return manual(man);
   if (/notruf|notfall|unfall|krankenwagen|rettungsdienst|feuerwehr|\b112\b|polizei.*(nummer|rufen|anrufen)|notrufnummer/.test(n)) return sos(n);
@@ -201,7 +221,7 @@ async function helper(q) {
   if (/tempolimit|wie schnell darf|hoechstgeschwindigkeit|geschwindigkeitsbegrenzung/.test(n)) return speed(n);
   if (/wetter|regen|regnet|temperatur|\bsonne|\bwind|gewitter|vorhersage|wie warm|wie kalt|\bfrost/.test(n)) return weather();
   const rt = q.match(/(?:route|navigation|navi|fahr(?:e|en)?|wie komme ich|wie weit ist es|bring mich)\b.*?\b(?:nach|zu|zum|zur|bis)\s+(.{2,60})$/i)
-    || (I18N.code !== 'de' ? q.match(/(?:route|navigate|directions|drive|take me|how do i get|how far is it)\b.*?\bto\s+(.{2,60})$/i) : null);
+    || (I18N.code !== 'de' ? q.match(/(?:^|\s)(?:route|navigate|directions|drive|take me|how do i get|how far is it|rijd|navigeer|itin[ée]raire|aller|conduis|kør|kor|rute|vej|percorso|portami|naviga)(?=\s).*?\s(?:to|naar|vers|a|à|au|til|per)\s+(.{2,60})$/i) : null);
   if (rt && !(placeHit && /naechst|in der naehe/.test(n))) return route(rt[1].replace(/[?!.]+$/, '').trim());
   if (placeHit) return places(placeHit[1], n, q);
   const tl = TOOLS.find(([re]) => re.test(n));

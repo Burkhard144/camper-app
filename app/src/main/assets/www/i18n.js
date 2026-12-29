@@ -26,7 +26,7 @@ const LANGS = [
   ['cs', 'Čeština', 'cs-CZ', 'cs-CZ', 'cs', ''],
   ['ru', 'Русский', 'ru-RU', 'ru-RU', 'ru', '']];
 // Sprachpakete, die schon fertig sind (weitere folgen)
-const READY = ['de', 'en'];
+const READY = ['de', 'en', 'nl', 'fr', 'da', 'it'];
 const KEY = 'camper.lang';
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return typeof v === 'string' ? v : null; } catch (e) { return null; } };
 let chosen = read();
@@ -60,20 +60,30 @@ function add(dict) {
   P.sort((a, b) => b.len - a.len);
   cache.clear();
 }
-const LETTER = /[A-Za-zÄÖÜäöüß]/, PH = /\{(\d+)(?:\|([^|}]*)(?:\|([^}]*))?)?\}/g;
+const LETTER = /[A-Za-zÄÖÜäöüß]/, WORD = /[A-Za-zÄÖÜäöüß]{2}/, PH = /\{(\d+)(?:\|([^|}]*)(?:\|([^}]*))?)?\}/g;
 function tr(s, depth) {
   let v = D[s]; if (v != null) return v;
+  // Satzanfang groß geschrieben („In deiner Nähe …“), im Paket klein
+  const lc = s[0].toLowerCase() + s.slice(1); if (lc !== s && (v = D[lc]) != null) return v && v[0].toUpperCase() + v.slice(1);
   if (depth > 3) return null;
+  // Passen mehrere Muster, gewinnt das mit den wenigsten unübersetzten Wörtern in den Platzhaltern (bei Gleichstand das längste)
+  let best = null, bestBad = Infinity, tries = 0;
   for (const p of P) {
     if (s.indexOf(p.key) < 0) continue;
     const m = p.re.exec(s); if (!m) continue;
+    let bad = 0;
     // {0} = Wert (übersetzt), {1|s} = „s“ wenn {1} nicht leer ist, {1|a|b} = sonst „b“ (Mehrzahl-Endungen)
-    return p.out.replace(PH, (_, i, a, b) => {
+    const out = p.out.replace(PH, (_, i, a, b) => {
       const g = p.map[i], c = g == null || g < 0 ? '' : (m[g] || '');
       if (a !== undefined) return c ? a : (b || '');
-      return c ? part(c, depth + 1) : '';
+      if (!c) return '';
+      const y = part(c, depth + 1); if (y === c && WORD.test(c)) bad++;
+      return y;
     });
+    if (bad < bestBad) { best = out; bestBad = bad; }
+    if (!bad || ++tries >= 4) break;
   }
+  if (best != null) return best;
   // zusammengesetzte Zeilen „A · B“, „A – B“
   for (const sep of [' · ', ' – ', ' | ', ', ']) if (s.includes(sep)) {
     const a = s.split(sep); let hit = false;
