@@ -10,7 +10,7 @@ const DEF = {
 };
 let C = Object.assign({}, DEF, store.get('solar', {}));
 const save = () => store.set('solar', C);
-const n0 = v => Math.round(v).toLocaleString('de-DE'), n1 = v => (Math.round(v * 10) / 10).toLocaleString('de-DE');
+const n0 = v => Math.round(v).toLocaleString(I18N.loc), n1 = v => (Math.round(v * 10) / 10).toLocaleString(I18N.loc);
 const pn = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x >= 0 ? x : 0; };
 
 function calc() {

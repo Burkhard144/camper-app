@@ -86,7 +86,7 @@ function countryBox(cc, big) {
 async function pageNums() {
   const body = A.page.open('Notrufnummern', `<p class="muted">Land wird ermittelt …</p>`);
   const cc = await detectCountry();
-  if (A.$('#pgTitle').textContent !== 'Notrufnummern') return;
+  if (![ 'Notrufnummern', I18N.t('Notrufnummern') ].includes(A.$('#pgTitle').textContent)) return;
   const others = Object.keys(C).filter(k => k !== cc).sort((a, b) => C[a][0].localeCompare(C[b][0], 'de'));
   body.innerHTML = countryBox(cc, true) + `<h3>Alle Länder</h3>` + others.map(k => {
     const [n, p, r, f, x, no112] = C[k], same = p === r && r === f;

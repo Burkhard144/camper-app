@@ -33,14 +33,14 @@ function dueInfo(val) {
   if (!val) return null;
   const [y, m] = val.split('-').map(Number); if (!y || !m) return null;
   const end = new Date(y, m, 0, 23, 59), days = Math.round((end - new Date()) / 864e5);
-  const label = end.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const label = end.toLocaleDateString(I18N.loc, { month: 'long', year: 'numeric' });
   return { days, cls: days < 0 ? 'red' : days <= 60 ? 'ora' : '', txt: days < 0 ? 'überfällig seit ' + label : days <= 60 ? 'fällig ' + label + ' (in ' + days + ' Tagen)' : 'fällig ' + label };
 }
 const f2 = x => Number(x || 0).toFixed(2).replace('.', ','), f1 = x => Number(x || 0).toFixed(1).replace('.', ',');
 const parseNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 
 function render(openId, focusDue) {
-  const keep = A.page.isOpen && A.$('#pgTitle').textContent === 'Fahrzeuge' ? A.$('#pgBody').scrollTop : 0;
+  const keep = A.page.isOpen && [ 'Fahrzeuge', I18N.t('Fahrzeuge') ].includes(A.$('#pgTitle').textContent) ? A.$('#pgBody').scrollTop : 0;
   const ns = load(), body = A.page.open('Fahrzeuge', '');
   body.innerHTML = `<p class="muted">Diese Fahrzeuge nutzt auch die Navigation: Höhe, Breite, Länge und Gewicht des aktiven Fahrzeugs gehen in die Route ein.</p>` +
     ns.vehicles.map(v => {

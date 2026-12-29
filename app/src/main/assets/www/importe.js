@@ -110,8 +110,8 @@ async function importFiles(files) {
     if (!ST[g]) { const used = new Set(Object.values(ST).map(v => v.col)); setStyle(g, { col: AUTO.find(c => !used.has(c)) || AUTO[Object.keys(ST).length % AUTO.length], ic: iconFor(g), src: srcOf[g] || '' }); } });
   store.set('impHidden', [...hidden]);
   count(); const ok = await kvSet('lists', IMP.items);
-  const nP = n => n.toLocaleString('de-DE') + (n === 1 ? ' Platz' : ' Plätze');
-  const msg = added ? `${nP(added)} übernommen${skipped ? ', ' + skipped.toLocaleString('de-DE') + ' doppelte übersprungen' : ''}.${ok ? '' : ' Achtung: Speichern fehlgeschlagen, nach Neustart weg.'}`
+  const nP = n => n.toLocaleString(I18N.loc) + (n === 1 ? ' Platz' : ' Plätze');
+  const msg = added ? `${nP(added)} übernommen${skipped ? ', ' + skipped.toLocaleString(I18N.loc) + ' doppelte übersprungen' : ''}.${ok ? '' : ' Achtung: Speichern fehlgeschlagen, nach Neustart weg.'}`
     : skipped ? `Alle ${nP(skipped)} sind schon vorhanden.` : 'Keine Plätze in den Dateien gefunden.';
   if ($('#impStat')) $('#impStat').textContent = msg; else toast(msg, 4000);
   renderBox(); draw();
@@ -295,11 +295,11 @@ function renderBox() {
   el.innerHTML = gs.length ? '<p class="muted" style="margin:10px 0 2px">Haken = auf der Karte und in der Suche zeigen · Symbol antippen = Farbe, Symbol und Herkunft wählen</p>' + gs.map(([g, n]) => { const st = styleOf(g); return `<div class="igrp">
       <input type="checkbox" data-ig="${esc(g)}" ${hidden.has(g) ? '' : 'checked'} aria-label="Liste zeigen">
       <button class="ic" data-iedit="${esc(g)}" style="background:${st.col}" aria-label="Farbe und Symbol wählen"><span class="ms">${st.ic}</span>${badge(st.src, st.col)}</button>
-      <span class="tx"><b>${esc(g)}</b><span class="muted">${n.toLocaleString('de-DE')} ${n === 1 ? 'Platz' : 'Plätze'}${st.src ? ' · ' + SRC[st.src] : ''}</span></span>
+      <span class="tx"><b>${esc(g)}</b><span class="muted">${n.toLocaleString(I18N.loc)} ${n === 1 ? 'Platz' : 'Plätze'}${st.src ? ' · ' + SRC[st.src] : ''}</span></span>
       <button class="ib" data-ifit="${esc(g)}" aria-label="Auf der Karte zeigen"><span class="ms">zoom_out_map</span></button>
       <button class="ib del${armG === g && Date.now() - armT < 4000 ? ' arm' : ''}" data-idel="${esc(g)}" aria-label="Liste löschen"><span class="ms">delete</span></button></div>${editG === g ? editHtml(g, st) : ''}`; }).join('') : '';
   if (!$('#impStat').textContent && IMP.items.length) { const nd = [...DUP.values()].reduce((a, v) => a + v.length, 0);
-    $('#impStat').textContent = `${IMP.items.length.toLocaleString('de-DE')} Plätze in ${gs.length} ${gs.length === 1 ? 'Liste' : 'Listen'} gespeichert${nd ? ', davon ' + nd.toLocaleString('de-DE') + ' doppelte zusammengefasst' : ''}.`; }
+    $('#impStat').textContent = `${IMP.items.length.toLocaleString(I18N.loc)} Plätze in ${gs.length} ${gs.length === 1 ? 'Liste' : 'Listen'} gespeichert${nd ? ', davon ' + nd.toLocaleString(I18N.loc) + ' doppelte zusammengefasst' : ''}.`; }
 }
 function editHtml(g, st) {
   return `<div class="iedit" data-for="${esc(g)}">
@@ -311,7 +311,7 @@ function editHtml(g, st) {
 function wireBox(box) {
   box.addEventListener('change', e => {
     if (e.target.id === 'impFile') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importFiles(fs); return; }
-    if (e.target.id === 'impDedupe') { dedupe = e.target.checked; store.set('impDedupe', dedupe); draw().then(() => { const n = [...DUP.values()].reduce((a, v) => a + v.length, 0); $('#impStat').textContent = dedupe ? `${n.toLocaleString('de-DE')} doppelte Plätze zusammengefasst.` : 'Alle Plätze werden einzeln gezeigt.'; }); return; }
+    if (e.target.id === 'impDedupe') { dedupe = e.target.checked; store.set('impDedupe', dedupe); draw().then(() => { const n = [...DUP.values()].reduce((a, v) => a + v.length, 0); $('#impStat').textContent = dedupe ? `${n.toLocaleString(I18N.loc)} doppelte Plätze zusammengefasst.` : 'Alle Plätze werden einzeln gezeigt.'; }); return; }
     const c = e.target.closest('[data-ig]'); if (!c) return;
     if (c.checked) hidden.delete(c.dataset.ig); else hidden.add(c.dataset.ig);
     store.set('impHidden', [...hidden]); draw();

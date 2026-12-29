@@ -9,7 +9,7 @@ const de1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',').replace(
 const DIR = d => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
 const hm = s => s ? s.slice(11, 16) : '–';
 const hrs = sec => { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); return h + ' h' + (m ? ' ' + m + ' min' : ''); };
-const dayName = (ds, i) => i === 0 ? 'Heute' : i === 1 ? 'Morgen' : new Date(ds + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+const dayName = (ds, i) => i === 0 ? 'Heute' : i === 1 ? 'Morgen' : new Date(ds + 'T12:00:00').toLocaleDateString(I18N.loc, { weekday: 'short', day: 'numeric', month: 'numeric' });
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .wxn{display:flex;align-items:center;gap:14px}
@@ -106,7 +106,8 @@ async function page(lon, lat, fallback) {
   if (AL.status === 'fulfilled' && AL.value && AL.value.location) {
     const al = (AL.value.alerts || []).filter(a => !a.expires || new Date(a.expires) > new Date());
     html += `<div class="box"><h3>Amtliche Warnungen <span class="muted" style="font-weight:600">· ${esc(AL.value.location.name || '')}</span></h3>` + (al.length ? al.map(a => { const sv = SEV[a.severity] || SEV.minor;
-      return `<div class="wwarn ${sv[1]}"><b>${esc(a.headline_de || a.event_de || sv[0])}</b>${a.description_de ? `<div style="margin-top:4px">${esc(a.description_de)}</div>` : ''}${a.instruction_de ? `<small>${esc(a.instruction_de)}</small>` : ''}<small>${a.onset ? 'ab ' + new Date(a.onset).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}${a.expires ? ' bis ' + new Date(a.expires).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</small></div>`; }).join('')
+      const L = k => (I18N.code !== 'de' && a[k + '_en']) || a[k + '_de'];   // DWD-Texte gibt es auch auf Englisch
+      return `<div class="wwarn ${sv[1]}"><b>${esc(L('headline') || L('event') || sv[0])}</b>${L('description') ? `<div style="margin-top:4px">${esc(L('description'))}</div>` : ''}${L('instruction') ? `<small>${esc(L('instruction'))}</small>` : ''}<small>${a.onset ? 'ab ' + new Date(a.onset).toLocaleString(I18N.loc, { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}${a.expires ? ' bis ' + new Date(a.expires).toLocaleString(I18N.loc, { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</small></div>`; }).join('')
       : '<p style="margin:2px 0"><span class="ms" style="color:#2E9D52;vertical-align:-5px">verified</span> Zurzeit keine Warnungen des Deutschen Wetterdienstes.</p>') + '</div>';
   } else if (AL.status === 'fulfilled') {
     html += `<div class="box"><h3>Amtliche Warnungen</h3><p style="margin:2px 0">Hier außerhalb Deutschlands – die Warnungen der Wetterdienste in Europa stehen bei MeteoAlarm.</p><a class="osm" href="https://meteoalarm.org" target="_blank" rel="noopener">meteoalarm.org öffnen</a></div>`;
@@ -125,7 +126,7 @@ async function page(lon, lat, fallback) {
   let lastDay = '';
   html += `<div class="box"><h3>Nächste 48 Stunden</h3><div class="hstrip">` + h.time.map((t, i) => {
     const day = t.slice(0, 10), [ic] = WMO(h.weather_code[i]); let lab = '';
-    if (day !== lastDay && i > 0) lab = `<div class="day">${new Date(day + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long' })}</div>`; lastDay = day;
+    if (day !== lastDay && i > 0) lab = `<div class="day">${new Date(day + 'T12:00:00').toLocaleDateString(I18N.loc, { weekday: 'long' })}</div>`; lastDay = day;
     return lab + `<div class="${h.is_day[i] ? '' : 'n'}"><small>${t.slice(11, 13)} Uhr</small><span class="ms">${h.is_day[i] ? ic : ic.replace('sunny', 'bedtime').replace('partly_cloudy_day', 'partly_cloudy_night')}</span><b>${dec(h.temperature_2m[i])}°</b><small>${h.precipitation_probability[i] ?? 0} %${h.precipitation[i] >= 0.1 ? '<br>' + de1(h.precipitation[i]) + ' mm' : ''}</small><small>Böen ${dec(h.wind_gusts_10m[i])}</small></div>`;
   }).join('') + `</div></div>`;
   // 16 Tage

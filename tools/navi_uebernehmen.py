@@ -11,6 +11,7 @@ Kopiert www/index.html, www/config.js sowie geschichten.js, panne.js und netz.js
   - Anbindung: Ziel von der Camper-Karte übernehmen, Kachel „Camper-Karte“ im Menü, Android-Zurück-Taste
   - einzelne Neuerungen aus der WoMo Navi (tools/navi_extras.json) – derzeit leer, weil die Reise-Navi sie seit 1.1.9/1.1.10 selbst enthält
   - ohne Fadenkreuz; deutsche Kartenbeschriftung folgt der Einstellung der großen Camper-Karte
+  - Sprachen: ../i18n.js (Sprache der Camper App), Ansagen, Zahlen/Datum, Kartenbeschriftung, Wikipedia und Ortsgeschichten in dieser Sprache
   - Overpass gebündelt, doppelter Server (kumi = private.coffee) und Blau statt Grün: seit Reise-Navi 1.1.12 dort selbst
     enthalten – solche Stellen werden übersprungen („schon in der Reise-Navi“)
 Jede Änderung wird geprüft; passt eine Stelle nicht mehr (weil sich die Reise-Navi geändert hat), bricht das Skript ab.
@@ -94,6 +95,22 @@ swap("  let de = S.deNames !== false;",
      "  let de = true; try { de = JSON.parse(localStorage.getItem('camper.mapStyle') || '{}').de !== false; } catch (e) {}   // Camper App: Einstellung der großen Karte")
 swap('<label class="toggle"><span>Kartenbeschriftung auf Deutsch<small>', '<label class="toggle" style="display:none"><span>Kartenbeschriftung auf Deutsch<small>')
 
+# Sprachen: Sprache der Camper App (../i18n.js, Sprachwahl beim ersten Start) gilt auch im Navi-Teil.
+# Die Oberfläche übersetzt i18n.js beim Anzeigen; hier nur, was im Code steckt: Ansagen, Zahlen und Datum, Kartenbeschriftung, Wikipedia.
+swap('<meta charset="utf-8">\n', '<meta charset="utf-8">\n<script src="../i18n.js"></script>\n')
+if html.count('<script src="../i18n.js"></script>') != 1:
+    sys.exit('Fehler: i18n.js nicht eingebunden')
+html = re.sub(r"(toLocale(?:Date|Time)?String|Intl\.NumberFormat|Intl\.DateTimeFormat)\('de-DE'", r"\1(I18N.loc", html)
+swap("const DE_NAME = ['coalesce', ['get','name:de'], ['get','name_de'], ['get','name:latin'], ['get','name']];",
+     "const DE_NAME = I18N.code!=='de' ? I18N.nameExpr() : ['coalesce', ['get','name:de'], ['get','name_de'], ['get','name:latin'], ['get','name']];   // Camper App: Namen in der Sprache der App")
+swap("if (AndroidBridge.speakV) AndroidBridge.speakV(text,'de',1.0,vv); else AndroidBridge.speak(text,'de',1.0);",
+     "const tx=I18N.t(text), lg=I18N.code; if (AndroidBridge.speakV) AndroidBridge.speakV(tx,lg,1.0,vv); else AndroidBridge.speak(tx,lg,1.0);")
+swap("AndroidBridge.speak(text, lang==='de'?'de':'en', 1.0)", "AndroidBridge.speak(text, lang, 1.0)")
+swap("  const langs = ['DE','AT','CH','LI','LU'].includes(country||'DE') ? ['de'] : ['de','en'];",
+     "  const WL = I18N.wp;   // Camper App: Wikipedia zuerst in der Sprache der App\n  const langs = WL!=='de' ? [...new Set([WL,'en'])] : ['DE','AT','CH','LI','LU'].includes(country||'DE') ? ['de'] : ['de','en'];")
+swap("      if (p.wiki.lang!=='de' && [...found.values()].some(o=>o.wiki.lang==='de' && hav(o.ll,p.ll)<80)) return;",
+     "      if (p.wiki.lang!==WL && [...found.values()].some(o=>o.wiki.lang===WL && hav(o.ll,p.ll)<80)) return;")
+
 # Anbindung an die Camper App – am Ende des Hauptskripts (dort sind alle Funktionen der Navi erreichbar)
 GLUE = r"""
 // ===== Camper App: Anbindung (eingefügt von tools/navi_uebernehmen.py) =====
@@ -158,7 +175,49 @@ cfg = cfg.replace('// Reise Navi – Ausgabe zum Weitergeben', '// Camper App (N
 (dst / 'config.js').write_text(cfg, encoding='utf-8')
 # Gemeinsame Bausteine unverändert übernehmen (nutzt auch die große Camper-Karte):
 # Ortsgeschichten, Panne (Pannen-Zettel, Hilfe in der Nähe), Netz (Messung, Starlink-Sicht)
+# Ortsgeschichten in der Sprache der App: Wikipedia und Wikivoyage dieser Sprache, englische Stichwörter, Sagen (Wikisource) nur auf Deutsch
+GESCH = [
+    ("'use strict';\n", "'use strict';\n// Camper App: Sprache der App (i18n.js)\nconst LG = window.I18N ? I18N.code : 'de', WL = window.I18N ? I18N.wp : 'de', T = s => window.I18N ? I18N.t(s) : s;\nconst VL = ['de', 'en', 'fr', 'es', 'it', 'nl', 'pl', 'pt', 'ru', 'sv', 'fi'].includes(WL) ? WL : (LG === 'de' ? 'de' : 'en');\n"),
+    ("const WP = 'https://de.wikipedia.org/w/api.php?' + Q, WV = 'https://de.wikivoyage.org/w/api.php?' + Q,", "const WP = `https://${WL}.wikipedia.org/w/api.php?` + Q, WV = `https://${VL}.wikivoyage.org/w/api.php?` + Q,"),
+    (".replace(/(\\d)\\s*[–—]\\s*(\\d)/g, '$1 bis $2')", ".replace(/(\\d)\\s*[–—]\\s*(\\d)/g, '$1 ' + (LG === 'de' ? 'bis' : T('bis')) + ' $2')"),
+    ("return m ? (m[1] ? m[2] + ' v. Chr.' : m[2]) : '';", "return m ? (m[1] ? m[2] + ' ' + T('v. Chr.') : m[2]) : '';"),
+    ("const KW = /(Burg|", "const KW = /(castle|palace|ruins?\\b|fortress|\\bfort\\b|roman|abbey|monastery|priory|cathedral|minster|church|chapel|basilica|synagogue|tower|\\bgate\\b|city wall|town wall|bridge|viaduct|monument|memorial|windmill|watermill|\\bmill\\b|old town|market square|town hall|museum|half-timbered|villa|manor|hillfort|barrow|viewpoint|waterfall|gorge|canyon|\\bcaves?\\b|vineyard|lighthouse|\\block\\b|\\bmine\\b|saltworks|Burg|"),
+    ("const BAD = /(Bahnhof|", "const BAD = /(railway station|train station|railway line|motorway|\\bschool|university|company|constituency|list of|nature reserve|airport|transmitter|power station|hospital|stadium|\\bhotel|restaurant|Bahnhof|"),
+    ("const PLACE_OK = /\\b(Stadt|", "const PLACE_OK = /\\b(town|city|village|municipality|commune|market town|spa town|Stadt|"),
+    ("const PLACE_SUB = /(Ortsteil|", "const PLACE_SUB = /(district of|quarter of|neighbou?rhood|borough of|suburb|hamlet|Ortsteil|"),
+    ("const PLACE_DESC = /^(?:\\S+\\s)?(Stadt|", "const PLACE_DESC = /^(?:\\S+\\s)?(town|city|village|municipality|commune|Stadt|"),
+    ("sitefilter=dewikivoyage`); const e = j.entities && j.entities[q]; title = e && e.sitelinks && e.sitelinks.dewikivoyage && e.sitelinks.dewikivoyage.title;",
+     "sitefilter=${VL}wikivoyage`); const e = j.entities && j.entities[q], sl = e && e.sitelinks && e.sitelinks[VL + 'wikivoyage']; title = sl && sl.title;"),
+    ("bg = paras(sectionText(secs, /^Hintergrund/i));", "bg = paras(sectionText(secs, /^(Hintergrund|Understand)/i));"),
+    ('SERVICE wikibase:label { bd:serviceParam wikibase:language "de". }', 'SERVICE wikibase:label { bd:serviceParam wikibase:language "${WL},en". }'),
+    ("out.push({ title: 'Erste Erwähnung', text: `${name} wurde ${y} zum ersten Mal urkundlich erwähnt.` });",
+     "out.push({ title: 'Erste Erwähnung', text: LG === 'de' ? `${name} wurde ${y} zum ersten Mal urkundlich erwähnt.` : I18N.fmt('{0} wurde {1} zum ersten Mal urkundlich erwähnt.', name, y) });"),
+    ("text: `In ${name} wurde ${y ? y + ' ' : ''}${n} geboren${ds ? ', ' + ds.replace(/\\s*\\(.*\\)$/, '') : ''}.` });",
+     "text: LG === 'de' ? `In ${name} wurde ${y ? y + ' ' : ''}${n} geboren${ds ? ', ' + ds.replace(/\\s*\\(.*\\)$/, '') : ''}.` : I18N.fmt(y ? 'In {0} wurde {1} {2} geboren{3}.' : 'In {0} wurde {2} geboren{3}.', name, y, n, ds ? ', ' + ds.replace(/\\s*\\(.*\\)$/, '') : '') });"),
+    ("const MEM = new Map(), LS = 'ortsg.cache.v1',", "const MEM = new Map(), LS = 'ortsg.cache.v1' + (WL === 'de' ? '' : '.' + WL),"),
+    ("const wpUrl = t => 'https://de.wikipedia.org/wiki/' + enc(t.replace(/ /g, '_'));", "const wpUrl = t => `https://${WL}.wikipedia.org/wiki/` + enc(t.replace(/ /g, '_'));"),
+    ("const legend = pages.find(p => /\\b(Sage|Legende)\\b/i.test(", "const legend = pages.find(p => /\\b(Sage|Legende|legend)\\b/i.test("),
+    ("town && opt.sagen !== false ? sage(town.title)", "town && opt.sagen !== false && WL === 'de' ? sage(town.title)"),
+    ("url: 'https://de.wikivoyage.org/wiki/' + enc(rVoy.title.replace(/ /g, '_'))", "url: `https://${VL}.wikivoyage.org/wiki/` + enc(rVoy.title.replace(/ /g, '_'))"),
+    ("const secs = sectionsOf(rTown[town.title]), hist = paras(sectionText(secs, /^Geschichte/i));", "const secs = sectionsOf(rTown[town.title]), hist = paras(sectionText(secs, /^(Geschichte|History)\\b/i));"),
+    ("url: wpUrl(town.title) + (hist ? '#Geschichte' : '')", "url: wpUrl(town.title) + (hist ? (WL === 'de' ? '#Geschichte' : WL === 'en' ? '#History' : '') : '')"),
+    ("if (it.kind === 'Wussten Sie schon?') return 'Wussten Sie schon? ' + it.text;", "if (it.kind === 'Wussten Sie schon?') return T('Wussten Sie schon?') + ' ' + it.text;"),
+    ("const pre = it.kind === 'Sage' ? 'Eine Sage: ' : it.kind === 'Geschichte' ? 'Aus der Geschichte von ' : '';",
+     "const pre = it.kind === 'Sage' ? T('Eine Sage:') + ' ' : it.kind === 'Geschichte' ? T('Aus der Geschichte von') + ' ' : '';"),
+    ("const r = nb.speakV ? nb.speakV(t, 'de', 1.0, vol()) : nb.speak(t, 'de', 1.0);", "const r = nb.speakV ? nb.speakV(t, LG, 1.0, vol()) : nb.speak(t, LG, 1.0);"),
+]
 for name in ('geschichten.js', 'panne.js', 'netz.js'):
     if (src / name).exists():
-        (dst / name).write_text((src / name).read_text(encoding='utf-8'), encoding='utf-8')
+        code = (src / name).read_text(encoding='utf-8')
+        if name == 'geschichten.js':
+            for a, b in GESCH:
+                if code.count(a) == 1: code = code.replace(a, b)
+                else: print('HINWEIS – Ortsgeschichten: Sprach-Anpassung passt nicht mehr, bitte prüfen:', a[:70])
+        # Zahlen und Datum in der Sprache der App; Pannen-Zettel übersetzt (die Oberfläche übersetzt i18n.js selbst)
+        code = re.sub(r"(toLocale(?:Date|Time)?String|Intl\.NumberFormat|Intl\.DateTimeFormat)\('de-DE'", r"\1(I18N.loc", code)
+        if name == 'panne.js':
+            a = "  if (x.phone) L.push('Rückruf: ' + x.phone);\n  return L.join('\\n');"
+            if code.count(a) == 1: code = code.replace(a, "  if (x.phone) L.push('Rückruf: ' + x.phone);\n  return L.map(l => window.I18N ? I18N.t(l) : l).join('\\n');   // Camper App: in der Sprache der App")
+            else: print('HINWEIS – Pannen-Zettel: Sprach-Anpassung passt nicht mehr, bitte prüfen')
+        (dst / name).write_text(code, encoding='utf-8')
 print('Navi übernommen →', dst)

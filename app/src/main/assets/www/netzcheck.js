@@ -27,7 +27,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`);
 const RT = [[0, 'Kein Netz'], [1, 'Schwach'], [3, 'Gut'], [4, 'Sehr gut']];
 const pkey = o => o.lat.toFixed(4) + ',' + o.lon.toFixed(4);
-const fmtDate = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtDate = d => d.toLocaleDateString(I18N.loc, { day: '2-digit', month: '2-digit', year: 'numeric' });
 let cur = null;
 
 // Knöpfe an „Rund um den Ort“ anhängen

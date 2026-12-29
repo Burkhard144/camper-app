@@ -29,7 +29,7 @@ let S = Object.assign({ pick: ['AT', 'CH'], dur: {}, view: null }, store.get('to
 const save = () => store.set('toll', S);
 const veh = () => (A.vehicle ? A.vehicle() : { name: 'Fahrzeug', weight: 3.5, height: 3 });
 const heavy = () => S.view != null ? S.view === 'big' : (veh().weight || 0) > 3.5;
-const fmt = (v, cur) => (cur === '€' ? v.toFixed(2).replace('.', ',') : Math.round(v).toLocaleString('de-DE')) + ' ' + cur;
+const fmt = (v, cur) => (cur === '€' ? v.toFixed(2).replace('.', ',') : Math.round(v).toLocaleString(I18N.loc)) + ' ' + cur;
 
 function summary() {
   const big = heavy(), rows = [], sums = {};

@@ -8,3 +8,4 @@ out/
 __pycache__/
 *.pyc
 app/keystore/
+tools/i18n/node_modules/

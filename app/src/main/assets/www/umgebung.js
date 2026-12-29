@@ -216,10 +216,12 @@ async function noiseShow(o, btn) {
 }
 
 // ---------- Sehenswertes (Wikipedia in der Nähe) ----------
-const WP = 'https://de.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&';
+const WP = `https://${I18N.wp}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&`;   // Wikipedia in der Sprache der App
 const HIDE_TYPE = /^(city|adm\w*|country|state|railwaystation|edu|airport|event|camera|satellite)$/;
 const HIDE_DESC = /^(Gemeinde|Ortsgemeinde|Ortsteil|Gemeindeteil|Ortschaft|Stadtteil|Stadtbezirk|Stadtviertel|Dorf|Weiler|Einöde|Siedlung|Ort\b|Stadt\b|Kleinstadt|Großstadt|Markt\b|Marktgemeinde|Gemarkung|Wüstung|Wahlkreis|Landkreis|Kreis\b|Amt\b|Verwaltungs|Verbandsgemeinde|Samtgemeinde|Straße|Bundesstraße|Landesstraße|Kreisstraße|Staatsstraße|Bundesautobahn|Autobahn|Bahnhof|Haltepunkt|Haltestelle|Bahnstrecke|U-Bahnhof|S-Bahnhof|Unternehmen|Firma|Schule|Gymnasium|Grundschule|Realschule|Hauptschule|Gesamtschule|Förderschule|Berufsschule|Sportverein|Fußballverein|Verein|Krankenhaus|Klinik|Friedhof|Wohnplatz|Ortslage)\b/i;
-const HIDE_TITLE = /^Liste\b|\(Begriffsklärung\)/;
+const HIDE_TITLE = /^Liste\b|\(Begriffsklärung\)|^List of\b|\(disambiguation\)/;
+// englische Kurzbeschreibungen von Orten und Gebieten (andere App-Sprache)
+const HIDE_DESC_EN = /^(town|city|village|hamlet|municipality|commune|district|borough|suburb|neighbou?rhood|quarter|county|region|state|constituency|road|street|motorway|railway|river|stream|human settlement|locality)\b|\b(municipality|village|town|district) (in|of)\b/i;
 const WK = { ref: null, rad: 10, only: true, list: [], show: false, at: 0 };
 const getJ = async url => { const r = await fetch(url); if (!r.ok) throw new Error('Fehler ' + r.status); return r.json(); };
 async function wikiLoad() {
@@ -233,7 +235,7 @@ async function wikiLoad() {
       ((j.query && j.query.pages) || []).forEach(p => { const x = by.get(p.pageid); if (x) { x.desc = p.description || ''; x.img = p.thumbnail && p.thumbnail.source; } });
     } catch (e) {}
   }));
-  WK.list = [...by.values()].map(x => ({ ...x, town: HIDE_TYPE.test(x.type) || HIDE_DESC.test(x.desc || '') || HIDE_TITLE.test(x.title) })).sort((a, b) => a.d - b.d);
+  WK.list = [...by.values()].map(x => ({ ...x, town: HIDE_TYPE.test(x.type) || HIDE_DESC.test(x.desc || '') || HIDE_DESC_EN.test(x.desc || '') || HIDE_TITLE.test(x.title) })).sort((a, b) => a.d - b.d);
   WK.at = Date.now();
 }
 const wkVisible = () => WK.list.filter(x => !WK.only || !x.town);

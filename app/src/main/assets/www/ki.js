@@ -43,9 +43,9 @@ const PLACES = [
   [/hundestrand|hundewiese|mit dem hund/, 'dog'], [/angeln|angelplatz/, 'fish'], [/sehenswuerd|ausflug|unternehmen|anschauen|besichtig|aussicht/, 'sight']];
 const YES = v => v && v !== 'no';
 // „Stellplatz in Cochem“: Ort aus der Frage holen
-const STOP = /^(der|die|das|dem|den|des|deiner|meiner|meinem|meine|unserer|einer|einem|einen|naehe|der naehe|ruhiger|ruhige|schoener|guter|mit|fuer|ohne|und|heute|morgen|ca|etwa)$/;
+const STOP = /^(der|die|das|dem|den|des|deiner|meiner|meinem|meine|unserer|einer|einem|einen|naehe|der naehe|ruhiger|ruhige|schoener|guter|mit|fuer|ohne|und|heute|morgen|ca|etwa|the|my|a|an|me|here|tonight|today|tomorrow|quiet|nice|good|with|without|and)$/;
 async function placeIn(q) {
-  const m = q.match(/\b(?:in|bei|um|nahe|rund um)\s+([^\s,?!]+)(?:\s+([^\s,?!]+))?/i); if (!m) return null;
+  const m = q.match(/\b(?:in|bei|um|nahe|rund um|near|around)\s+([^\s,?!]+)(?:\s+([^\s,?!]+))?/i); if (!m) return null;
   let w1 = m[1].replace(/[.]+$/, ''), w2 = (m[2] || '').replace(/[.]+$/, '');
   if (STOP.test(norm(w1))) return null;
   if (!w2 || STOP.test(norm(w2)) || /^\d/.test(w2)) w2 = '';
@@ -167,9 +167,27 @@ const HELP = `<p>Ich bin der kostenlose Camper-Helfer. Ich beantworte Fragen mit
   <li>„Notruf hier“, „Kühlschrank kühlt nicht“, „Reifenpanne“</li><li>„Route nach Cochem“</li></ul>
   <p>Für alles andere gebe ich deine Frage an deine KI-App weiter (Gemini, Claude oder ChatGPT – die kostenlose Version reicht).</p>`;
 
+// andere App-Sprache: englische Stichwörter auf die deutschen des Helfers abbilden (i18n.js)
+const EN_KEYS = [[/emergenc|accident|ambulance|fire brigade|police number/, 'notruf'], [/break ?down|broken down|broke down|tow truck|towing|roadside assist/, 'panne'],
+  [/flat tyre|flat tire|puncture|\btyres?\b|\btires?\b/, 'reifen'], [/smell(s|ing)? (of )?gas|gas smell|gas leak/, 'gasgeruch gas'], [/\btolls?\b|vignette/, 'maut'],
+  [/\bfines?\b|speeding|speed camera|drink.?driv|alcohol limit|parking ticket|red light|phone (while|when) driving/, 'bussgeld'], [/speed limit|how fast (can|may)|maximum speed/, 'tempolimit'],
+  [/weather|\brain|forecast|temperature|\bwindy?\b|storm|thunder|\bfrost|how warm|how cold|sunny/, 'wetter'], [/motorhome park|rv park/, 'womopark'],
+  [/campsite|campground|camping site|caravan park/, 'campingplatz'], [/\bpitch|\baires?\b|stopover|overnight|\bsleep|tonight|where can i (stay|park|stand)/, 'stellplatz'],
+  [/dump station|waste ?water|gr[ea]y water|black water|cassette|chemical toilet|empty the toilet/, 'entsorg'], [/fresh water|drinking water|fill (up )?(with )?water|water tap/, 'frischwasser'],
+  [/\blpg\b|autogas/, 'lpg'], [/gas bottle|gas cylinder|propane|butane/, 'gasflasche'], [/petrol|diesel|\bfuel|gas station|filling station|refuel/, 'tankstelle'],
+  [/supermarket|groceries|grocery|shopping|bakery/, 'supermarkt'], [/garage|workshop|mechanic|repair shop/, 'werkstatt'], [/charging|charger|\bev\b|electric car/, 'ladesaeule'],
+  [/toilet|restroom|\bloo\b/, 'toilette'], [/restaurant|eat out|\bcafe|\bpub\b|beer garden|snack/, 'restaurant'], [/pharmacy|chemist/, 'apotheke'],
+  [/hospital|clinic|emergency room/, 'krankenhaus'], [/police/, 'polizei'], [/rest area|lay-?by/, 'rastplatz'], [/truck stop|service station|motorway services/, 'autohof'],
+  [/car park|parking/, 'parkplatz'], [/museum/, 'museum'], [/castle|palace/, 'burg'], [/\bzoo|wildlife park|aquarium/, 'zoo'], [/swimming lake|bathing|beach|\bswim/, 'badesee'],
+  [/thermal bath|\bspa\b|swimming pool|\bpool/, 'schwimmbad'], [/dog beach|dog park|with (the|my|a) dog/, 'hundestrand'], [/fishing/, 'angeln'],
+  [/sights|sightseeing|attraction|things to do|excursion|viewpoint|\bvisit/, 'sehenswuerd'], [/translat|how do you say|phrase/, 'uebersetz'], [/levell?ing|\blevel\b|wedges|chocks/, 'nivellier'],
+  [/solar|battery/, 'solar'], [/packing list|what to pack/, 'packliste'], [/check ?list|before (leaving|departure)/, 'checkliste'], [/diary|journal|logbook/, 'tagebuch'],
+  [/\bmot\b|inspection|service due|gas check/, 'tuev'], [/holidays?\b|peak season/, 'ferien'], [/wish ?list|saved places/, 'wunschliste'], [/my places/, 'meine plaetze'],
+  [/vehicle|dimensions|weight|height|width/, 'fahrzeug'], [/nearest|near me|nearby|closest|around here/, 'naechste in der naehe'], [/\bwhere\b/, 'wo']];
+const enKeys = n => I18N.code === 'de' ? '' : EN_KEYS.filter(([re]) => re.test(n)).map(x => x[1]).join(' ');
 async function helper(q) {
-  const n = norm(q);
-  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim())) return { html: HELP, acts: [] };
+  const n0 = norm(q), n = n0 + (I18N.code === 'de' ? '' : ' ' + enKeys(n0));
+  if (/^(hilfe|hallo|hi|was kannst du|wie funktionierst du|was weisst du)\b/.test(n.trim()) || (I18N.code !== 'de' && /^(help|hello|hi|hey|what can you do|how do you work)\b/.test(n0.trim()))) return { html: HELP, acts: [] };
   const man = A.manual ? A.manual.find(n) : [];
   if (man.length && man[0].id === 'gas') return manual(man);
   if (/notruf|notfall|unfall|krankenwagen|rettungsdienst|feuerwehr|\b112\b|polizei.*(nummer|rufen|anrufen)|notrufnummer/.test(n)) return sos(n);
@@ -182,7 +200,8 @@ async function helper(q) {
   if (/bussgeld|strafe|blitzer|geblitzt|zu schnell|knoellchen|strafzettel|promille|alkohol|handy am steuer|falsch ?park|rotlicht|rote ampel/.test(n)) return fine(n);
   if (/tempolimit|wie schnell darf|hoechstgeschwindigkeit|geschwindigkeitsbegrenzung/.test(n)) return speed(n);
   if (/wetter|regen|regnet|temperatur|\bsonne|\bwind|gewitter|vorhersage|wie warm|wie kalt|\bfrost/.test(n)) return weather();
-  const rt = q.match(/(?:route|navigation|navi|fahr(?:e|en)?|wie komme ich|wie weit ist es|bring mich)\b.*?\b(?:nach|zu|zum|zur|bis)\s+(.{2,60})$/i);
+  const rt = q.match(/(?:route|navigation|navi|fahr(?:e|en)?|wie komme ich|wie weit ist es|bring mich)\b.*?\b(?:nach|zu|zum|zur|bis)\s+(.{2,60})$/i)
+    || (I18N.code !== 'de' ? q.match(/(?:route|navigate|directions|drive|take me|how do i get|how far is it)\b.*?\bto\s+(.{2,60})$/i) : null);
   if (rt && !(placeHit && /naechst|in der naehe/.test(n))) return route(rt[1].replace(/[?!.]+$/, '').trim());
   if (placeHit) return places(placeHit[1], n, q);
   const tl = TOOLS.find(([re]) => re.test(n));
@@ -200,7 +219,7 @@ async function askText(q) {
     if (pl) lines.push(`Ich bin gerade ungefähr in: ${pl}${cc ? ' (' + cName(cc) + ')' : ''}.`);
   }
   lines.push('', 'Meine Frage: ' + q, '', 'Bitte antworte kurz und praktisch auf Deutsch.');
-  return lines.join('\n');
+  return lines.map(l => I18N.t(l)).join('\n');
 }
 async function askApp(q) {
   if (!q) return;
@@ -214,7 +233,7 @@ async function askApp(q) {
 // ---------- Direkte KI mit eigenem Schlüssel (freiwillige Aufrüstung) ----------
 async function context() {
   const v = A.vehicle ? A.vehicle() : null, lines = [];
-  lines.push('Heute: ' + new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.');
+  lines.push('Heute: ' + new Date().toLocaleDateString(I18N.loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.');
   if (v) lines.push(`Fahrzeug: ${v.name}, Höhe ${v.height} m, Breite ${v.width} m, Länge ${v.length} m, Gewicht ${v.weight} t${v.fuel ? ', ' + v.fuel : ''}.`);
   lastNear = [];
   if (S.ctx) {
@@ -226,7 +245,7 @@ async function context() {
   }
   return lines.join('\n');
 }
-const SYSTEM = `Du bist der Camping-Assistent der „Camper App“ für Reisen mit dem Wohnmobil. Antworte auf Deutsch, kurz, freundlich und praktisch – die Antwort wird auf einem Handy gelesen (höchstens etwa 150 Wörter, kurze Listen sind gut).
+const SYSTEM = `Du bist der Camping-Assistent der „Camper App“ für Reisen mit dem Wohnmobil. Antworte auf ${I18N.code === 'de' ? 'Deutsch' : I18N.name + ' (Sprache „' + I18N.code + '“)'}, kurz, freundlich und praktisch – die Antwort wird auf einem Handy gelesen (höchstens etwa 150 Wörter, kurze Listen sind gut).
 Berücksichtige die Maße und das Gewicht des Fahrzeugs bei Straßen, Plätzen, Fähren und Regeln (z. B. über 3,5 t).
 Erfinde keine Plätze, Adressen, Preise oder Öffnungszeiten. Nutze bevorzugt die mitgeschickten Orte aus der Karte und nenne sie mit genau diesem Namen. Wenn du unsicher bist, sag es und empfiehl, es vor Ort oder beim Betreiber zu prüfen.
 Bei Gasgeruch, Gas- oder 230-V-Problemen zuerst auf Sicherheit hinweisen und einen Fachbetrieb empfehlen. Bei Notfällen: Notruf 112.`;

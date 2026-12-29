@@ -57,6 +57,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var geoOrigin: String? = null
     private var lastBack = 0L
     private var tts: TextToSpeech? = null
+    /** Sprache der App (aus i18n.js über setLang), z. B. "en-GB" – für Vorlesen und Spracherkennung */
+    @Volatile private var appLang = "de-DE"
     private var ttsReady = false
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     @Volatile private var pendingTarget: String? = null
@@ -156,7 +158,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
                 return try {
-                    fileLauncher.launch(Intent.createChooser(i, "Datei wählen"))
+                    fileLauncher.launch(Intent.createChooser(i, tx("Datei wählen")))
                     true
                 } catch (e: Exception) {
                     fileCallback = null
@@ -198,8 +200,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun jsVoiceState(st: String): Unit = runOnUiThread { web.evaluateJavascript("window.naviVoiceState && window.naviVoiceState('$st')", null) }
     private fun recIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "de-DE")
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, appLang)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, appLang)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
 
@@ -275,9 +277,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         web.postDelayed({ try { r.startListening(recIntent()) } catch (e: Exception) { recErr.add("$label: Startfehler"); tryNextRecognizer() } }, 120)
     }
 
+    /** Stimme für eine Sprache wählen ("de", "en", "fr-FR" …; leer = Sprache der App); fehlt sie, Englisch, dann Deutsch */
+    private fun setTtsLang(lang: String?): Boolean {
+        val t = tts ?: return false
+        val tag = if (lang.isNullOrBlank()) appLang else lang
+        val loc = when {
+            tag.startsWith("de") && tag.length <= 2 -> Locale.GERMANY
+            tag == "en" -> Locale.UK
+            tag == "nb" || tag == "no" -> Locale.forLanguageTag("nb-NO")
+            else -> Locale.forLanguageTag(tag)
+        }
+        val r = t.setLanguage(loc)
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            if (t.setLanguage(Locale.UK) < 0) t.setLanguage(Locale.GERMANY)
+            return false
+        }
+        return true
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.setLanguage(Locale.GERMANY)
+            setTtsLang(null)
             tts?.setAudioAttributes(AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -324,19 +344,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun speak(text: String?): Boolean {
             val t = tts ?: return false
             if (!ttsReady || text.isNullOrBlank()) return false
+            setTtsLang(null); t.setSpeechRate(1.0f)
             t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "camper")
             return true
         }
+
+        /** Sprache der App melden (i18n.js), z. B. "en-GB" */
+        @JavascriptInterface
+        fun setLang(tag: String?) { if (!tag.isNullOrBlank()) { appLang = tag; if (ttsReady) runOnUiThread { setTtsLang(null) } } }
 
         /** Satz in einer anderen Sprache vorlesen (Sprachhilfe), z. B. lang = "fr-FR" */
         @JavascriptInterface
         fun speakLang(text: String?, lang: String?): Boolean {
             val t = tts ?: return false
             if (!ttsReady || text.isNullOrBlank()) return false
-            val r = t.setLanguage(Locale.forLanguageTag(lang ?: "de-DE"))
+            val r = t.setLanguage(Locale.forLanguageTag(lang ?: appLang))
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                runOnUiThread { Toast.makeText(this@MainActivity, "Diese Sprache fehlt in der Sprachausgabe des Handys", Toast.LENGTH_LONG).show() }
-                t.setLanguage(Locale.GERMANY); return true
+                val msg = if (appLang.startsWith("de")) "Diese Sprache fehlt in der Sprachausgabe des Handys" else "This language is missing in the phone's text-to-speech"
+                runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
+                setTtsLang(null); return true
             }
             t.setSpeechRate(0.9f)
             t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "phrase")
@@ -419,7 +445,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             runOnUiThread {
                 try {
                     val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
-                    startActivity(Intent.createChooser(i, title ?: "Teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    startActivity(Intent.createChooser(i, title ?: tx("Teilen")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (e: Exception) { toast("Teilen ist nicht möglich") }
             }
         }
@@ -456,7 +482,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+    private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, tx(msg), Toast.LENGTH_SHORT).show() }
+
+    /** Meldungen der App selbst in der gewählten Sprache (sonst Deutsch; Englisch für alle anderen Sprachen) */
+    private val txEn = mapOf(
+        "Ohne Standortfreigabe zeigt die Karte deinen Standort nicht" to "Without location permission the map cannot show your location",
+        "Datei wählen" to "Choose file", "Zum Beenden nochmal zurück drücken" to "Press back again to exit",
+        "App lässt sich nicht öffnen" to "The app cannot be opened", "Drucken nicht möglich" to "Printing is not possible",
+        "Speichern nicht möglich" to "Saving is not possible", "Teilen" to "Share", "Teilen ist nicht möglich" to "Sharing is not possible",
+        "Keine passende App gefunden" to "No suitable app found", "Öffnen nicht möglich" to "Opening is not possible",
+        "Speichern oder teilen" to "Save or share", "Teilen nicht möglich" to "Sharing is not possible")
+    private fun tx(s: String): String {
+        if (appLang.startsWith("de")) return s
+        txEn[s]?.let { return it }
+        if (s.startsWith("Gespeichert im Ordner „Download“: ")) return "Saved in the \"Download\" folder: " + s.removePrefix("Gespeichert im Ordner „Download“: ")
+        if (s.startsWith("Gespeichert: ")) return "Saved: " + s.removePrefix("Gespeichert: ")
+        return s
+    }
 
     /** Telefon, andere Navi (geo:), Webseiten, intent:-Links usw. in der passenden App öffnen */
     fun openExternal(url: String) = runOnUiThread {
@@ -486,11 +528,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     /** Wird aus der Web-App als window.AndroidBridge aufgerufen */
     inner class NaviBridge {
 
+        /** Sprache der App melden (i18n.js), z. B. "en-GB" */
+        @JavascriptInterface
+        fun setLang(tag: String?) { if (!tag.isNullOrBlank()) { appLang = tag; if (ttsReady) runOnUiThread { setTtsLang(null) } } }
+
         @JavascriptInterface
         fun speak(text: String?, lang: String?, rate: Float): Boolean {
             val t = tts ?: return false
             if (!ttsReady || text == null) return false
-            t.setLanguage(if (lang != null && lang.startsWith("en")) Locale.UK else Locale.GERMANY)
+            setTtsLang(lang)
             t.setSpeechRate(if (rate > 0f) rate else 1.0f)
             t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "navi")
             return true
@@ -501,7 +547,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun speakV(text: String?, lang: String?, rate: Float, vol: Float): Boolean {
             val t = tts ?: return false
             if (!ttsReady || text == null) return false
-            t.setLanguage(if (lang != null && lang.startsWith("en")) Locale.UK else Locale.GERMANY)
+            setTtsLang(lang)
             t.setSpeechRate(if (rate > 0f) rate else 1.0f)
             val p = Bundle()
             p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol.coerceIn(0.05f, 1.0f))
@@ -622,7 +668,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                val chooser = Intent.createChooser(send, "Speichern oder teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val chooser = Intent.createChooser(send, tx("Speichern oder teilen")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runOnUiThread { startActivity(chooser) }
             } catch (e: Exception) {
                 toast("Teilen nicht möglich")
@@ -634,7 +680,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             runOnUiThread {
                 try {
                     val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
-                    startActivity(Intent.createChooser(i, title ?: "Teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    startActivity(Intent.createChooser(i, title ?: tx("Teilen")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (e: Exception) { toast("Teilen ist nicht möglich") }
             }
         }

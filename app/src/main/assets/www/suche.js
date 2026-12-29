@@ -64,7 +64,7 @@ mic.addEventListener('click', () => {
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast('Spracheingabe gibt es hier nicht – in der App geht es'); return; }
-  const r = new SR(); r.lang = 'de-DE'; r.interimResults = false; mic.classList.add('on');
+  const r = new SR(); r.lang = I18N.tts; r.interimResults = false; mic.classList.add('on');
   r.onresult = e => heard(e.results[0][0].transcript); r.onerror = () => { mic.classList.remove('on'); toast('Nichts verstanden'); }; r.onend = () => mic.classList.remove('on');
   try { r.start(); } catch (e) { mic.classList.remove('on'); }
 });

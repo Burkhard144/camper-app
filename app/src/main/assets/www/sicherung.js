@@ -36,12 +36,12 @@ function summary(b) {
   let veh = 0; try { veh = (JSON.parse(b.ls.navSettings || '{}').vehicles || []).length; } catch (e) {}
   const lists = (b.imports && b.imports.lists) || [], groups = new Set(lists.map(x => x.g));
   return [['bookmark', 'Eigene Plätze', (g('myplaces') || []).length], ['photo_camera', 'Fotos', Object.keys(b.photos || {}).length],
-    ['list', 'Platzlisten', groups.size ? `${groups.size} (${lists.length.toLocaleString('de-DE')} Plätze)` : 0], ['airport_shuttle', 'Fahrzeuge', veh],
+    ['list', 'Platzlisten', groups.size ? `${groups.size} (${lists.length.toLocaleString(I18N.loc)} Plätze)` : 0], ['airport_shuttle', 'Fahrzeuge', veh],
     ['menu_book', 'Tagebuch-Einträge', (g('diary') || []).length], ['tune', 'Einstellungen und Listen', Object.keys(b.ls).length]];
 }
 const sumHtml = b => `<div class="lines">${summary(b).map(([ic, l, n]) => `<div><span class="ms">${ic}</span><span>${l}: <b>${n || 0}</b></span></div>`).join('')}</div>`;
 const fname = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `Camper-App-Sicherung-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`; };
-const fmtDate = iso => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtDate = iso => new Date(iso).toLocaleString(I18N.loc, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 async function save(where) {
   const st = $('#bkStat'); st.textContent = 'Sicherung wird zusammengestellt …';

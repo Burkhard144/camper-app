@@ -10,7 +10,7 @@ const save = () => store.set('season', S);
 const CACHE = store.get('seasonCache', {});
 const iso = d => d.toISOString().slice(0, 10);
 const dt = s => new Date(s + 'T12:00:00');
-const fmt = s => dt(s).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const fmt = s => dt(s).toLocaleDateString(I18N.loc, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const txt = arr => (arr && (arr.find(n => /^de/i.test(n.language)) || arr[0]) || {}).text || '';
 
 async function get(path, maxAgeDays = 7) {

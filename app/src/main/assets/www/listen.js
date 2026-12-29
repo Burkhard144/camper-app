@@ -26,7 +26,7 @@ const TITLE = { pack: 'Packliste', check: 'Abfahrts-Checkliste', wish: 'Wunschli
 let tab = 'pack', edit = false;
 
 function render(reset) {
-  const keep = !reset && A.page.isOpen && A.$('#pgTitle').textContent === TITLE[tab] ? A.$('#pgBody').scrollTop : 0;
+  const keep = !reset && A.page.isOpen && [ TITLE[tab], I18N.t(TITLE[tab]) ].includes(A.$('#pgTitle').textContent) ? A.$('#pgBody').scrollTop : 0;
   const body = A.page.open(TITLE[tab], '');
   const lst = L[tab], all = lst.groups.flatMap(g => g.items), done = all.filter(i => i.done).length;
   const head = '';

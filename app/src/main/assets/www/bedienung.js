@@ -257,6 +257,7 @@ function setOpen() {
   const render = () => {
     const v = A.vehicle ? A.vehicle() : null, h = v && +v.height, w = v && +v.weight;
     body.innerHTML = `
+    <div class="box"><h3>Sprache${I18N.code === 'de' || I18N.code === 'en' ? '' : ' · Language'}</h3><div class="srow"><span><span data-noi18n>${esc(I18N.name)}</span><small>für die App, die Ansagen und die Inhalte</small></span><button class="b3" data-slang>Ändern</button></div></div>
     <div class="box"><h3>Fahrzeug</h3><div class="srow"><span>${esc((v && v.name) || 'Fahrzeug')}<small>${h ? String(h).replace('.', ',') + ' m hoch' : ''}${w ? ' · ' + String(w).replace('.', ',') + ' t' : ''} – zählt für die Höhen- und Gewichtswarnungen</small></span><button class="b3" data-sveh>Ändern</button></div></div>
     <div class="box"><h3>Plätze auf der Karte</h3>
       <div class="srow"><span>Umkreis<small>um die Kartenmitte</small></span>${seg('sradkm', [['0', 'Aus'], ['10', '10 km'], ['30', '30 km'], ['50', '50 km']], R.on ? String(R.km) : '0')}</div>
@@ -279,6 +280,7 @@ function setOpen() {
   render();
   body.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if ('slang' in d) { I18N.pick(); return; }
     if ('sveh' in d) { A.tools.veh(); return; }
     if ('smaps' in d) { A.page.close(); setTimeout(() => $('#mapsBtn').click(), 80); return; }
     if ('sbak' in d) { A.tools.backup(); return; }

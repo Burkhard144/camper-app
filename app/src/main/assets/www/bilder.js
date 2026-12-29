@@ -129,7 +129,7 @@ async function mapillary(o, rel = 'vom Ort') {
   if (!j) { toast('Mapillary antwortet gerade nicht (Schlüssel prüfen)', 3500); return []; }
   const list = (j.data || []).filter(x => x.thumb_1024_url && x.geometry).map(x => ({ x, d: A.km([o.lon, o.lat], x.geometry.coordinates) })).sort((a, b) => a.d - b.d).slice(0, 10);
   if (!list.length) { toast('Keine Straßenansicht in der Nähe', 3000); return []; }
-  return list.map(({ x, d }) => ({ thumb: x.thumb_1024_url, full: x.thumb_2048_url || x.thumb_1024_url, title: `Straßenansicht, ${Math.round(d * 1000)} m ${rel}` + (x.captured_at ? ` · ${new Date(x.captured_at).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}` : ''),
+  return list.map(({ x, d }) => ({ thumb: x.thumb_1024_url, full: x.thumb_2048_url || x.thumb_1024_url, title: `Straßenansicht, ${Math.round(d * 1000)} m ${rel}` + (x.captured_at ? ` · ${new Date(x.captured_at).toLocaleDateString(I18N.loc, { month: 'long', year: 'numeric' })}` : ''),
     author: (x.creator && x.creator.username) || 'Mapillary', license: 'CC BY-SA 4.0', link: `https://www.mapillary.com/app/?pKey=${x.id}&focus=photo`, tag: 'Mapillary' }));
 }
 

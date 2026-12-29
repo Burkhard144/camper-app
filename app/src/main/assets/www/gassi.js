@@ -19,7 +19,7 @@ const dest = (p, az, d) => { const k = d / 6371000, a = az * R, la = p[0] * R, l
 function decode6(s) { let i = 0, lat = 0, lon = 0; const out = [];
   while (i < s.length) { for (const k of [0, 1]) { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20); const d = r & 1 ? ~(r >> 1) : r >> 1; if (k) lon += d; else lat += d; } out.push([lat / 1e6, lon / 1e6]); }
   return out; }
-const fmtM = m => m < 950 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km';
+const fmtM = m => m < 950 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toLocaleString(I18N.loc, { maximumFractionDigits: 1 }) + ' km';
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 #gassiBar{position:fixed;left:10px;right:10px;bottom:calc(var(--sb, 0px) + 96px);z-index:9;max-width:560px;margin:0 auto;padding:12px 12px 10px;border-radius:20px;

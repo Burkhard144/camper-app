@@ -44,6 +44,10 @@ die Camper App behält ihren Navi-Teil):
 - **Panne – Hilfe holen** unter Notfall (`www/pannenhilfe.js`, Daten aus `www/navi/panne.js`): Ort mit Autobahn, Fahrtrichtung, Anschlussstellen und Kilometer, Pannen-Zettel mit Fahrzeugmaßen zum Teilen, Abschleppdienste und Werkstätten
 - **Netz & Starlink** in der Ort-Karte (`www/netzcheck.js`, `www/navi/netz.js`): eigene Messungen (Android), Bewertung, Starlink-Sicht nach Norden aus Höhendaten
 - **Gassi-Runde** ab dem Platz (`www/gassi.js`): Rundweg durchs Grüne mit Wasserstellen, Mülleimern, Warnung vor Hauptstraßen
+- **Sprachen** (`www/i18n.js`, Pakete in `www/lang/`): Sprachwahl beim ersten Start (änderbar in den Einstellungen), derzeit Deutsch und Englisch –
+  Oberfläche, Ansagen, Zahlen und Datum, Ortsnamen auf der Karte, Orts- und Abbiegehinweise, Wikipedia und Ortsgeschichten in dieser Sprache.
+  Übersetzungen in `tools/i18n/<code>.json` (deutscher Text → Übersetzung), daraus baut `tools/sprachpaket_bauen.py` die Pakete.
+  Der Navi-Teil übernimmt die Sprache (Anpassungen in `tools/navi_uebernehmen.py`); Sprachbefehle bleiben vorerst deutsch.
 - **Ort-Karte**: Bilder aus Wikipedia/Commons/OSM (`www/bilder.js`), „Rund um den Ort“ mit Luftbild, Lärm-Check, Sehenswertes
   und park4night/Search for Sites (`www/umgebung.js`, `www/fremdapps.js`)
 - **Stand Camper Burkhard 1.0.22** (`www/umkreis.js`, `www/bedienung.js`, `www/suche.js`): rechts nur Standort (mit Kompass) und

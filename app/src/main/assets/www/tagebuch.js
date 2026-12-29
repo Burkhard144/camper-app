@@ -7,7 +7,7 @@ let showMap = store.get('diaryMap', false);
 const save = () => { store.set('diary', E); draw(); };
 const PH = () => A.photos;
 const iso = d => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 10); };
-const fmt = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fmt = s => new Date(s + 'T12:00:00').toLocaleDateString(I18N.loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const sorted = () => E.slice().sort((a, b) => (b.date + (b.created || 0)).localeCompare(a.date + (a.created || 0)));
 
 // ---------- Reiseverlauf auf der Karte ----------
@@ -135,10 +135,10 @@ function list() {
   let month = '';
   const body = A.page.open('Reisetagebuch', `<div class="btns" style="margin-top:2px"><button class="b3 btn on" id="dyNew"><span class="ms">edit_note</span>Neuer Eintrag</button>
       ${E.length ? `<button class="b3 btn${showMap ? ' on' : ''}" id="dyToggle"><span class="ms">route</span>Reiseverlauf ${showMap ? 'an' : 'aus'}</button><button class="b3 btn" id="dyPrint"><span class="ms">print</span>Als PDF / Drucken</button>` : ''}</div>
-    ${E.length ? `<p class="muted">${E.length} Einträge${totalKm ? ` · ${totalKm.toLocaleString('de-DE')} km` : ''}</p>` : ''}
-    <div class="box">${arr.map(e => { const m = new Date(e.date + 'T12:00:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }); const head = m !== month ? `<h3 style="margin-top:10px">${m}</h3>` : ''; month = m;
+    ${E.length ? `<p class="muted">${E.length} Einträge${totalKm ? ` · ${totalKm.toLocaleString(I18N.loc)} km` : ''}</p>` : ''}
+    <div class="box">${arr.map(e => { const m = new Date(e.date + 'T12:00:00').toLocaleDateString(I18N.loc, { month: 'long', year: 'numeric' }); const head = m !== month ? `<h3 style="margin-top:10px">${m}</h3>` : ''; month = m;
       return head + `<div class="mrow" data-go="${esc(e.id)}">${e.photos && e.photos[0] ? `<div class="ph" data-photo="${esc(e.photos[0])}"></div>` : `<div class="ph" style="display:grid;place-items:center;color:#7B1FA2"><span class="ms">auto_stories</span></div>`}
-        <div style="flex:1;min-width:0"><b>${esc(e.title || 'Ohne Titel')}</b><div class="muted">${esc(new Date(e.date + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}${e.place ? ' · ' + esc(e.place) : ''}</div></div><span class="ms" style="color:var(--acc)">chevron_right</span></div>`; }).join('') || '<p class="muted">Noch keine Einträge. Halte fest, wo ihr wart und was ihr erlebt habt – mit Fotos.</p>'}</div>
+        <div style="flex:1;min-width:0"><b>${esc(e.title || 'Ohne Titel')}</b><div class="muted">${esc(new Date(e.date + 'T12:00:00').toLocaleDateString(I18N.loc, { weekday: 'short', day: 'numeric', month: 'short' }))}${e.place ? ' · ' + esc(e.place) : ''}</div></div><span class="ms" style="color:var(--acc)">chevron_right</span></div>`; }).join('') || '<p class="muted">Noch keine Einträge. Halte fest, wo ihr wart und was ihr erlebt habt – mit Fotos.</p>'}</div>
     <p class="muted">Das Tagebuch und die Fotos bleiben nur auf diesem Handy gespeichert.</p>`);
   PH() && PH().fillThumbs(body);
   body.onclick = ev => {

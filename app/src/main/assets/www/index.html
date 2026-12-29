@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<!-- Sprache der App (zuerst laden): Sprachwahl beim ersten Start, Übersetzung der Oberfläche -->
+<script src="i18n.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Camper App</title>
 <meta name="theme-color" content="#4DB0FA">
@@ -448,7 +450,8 @@ function styleSync(id){
   if (m&&m[4]) return id.startsWith('mapy-')?mapyStyle(m[4]):m[4];
   return id==='otm'?otmStyle():OFM+(['bright','positron','dark'].includes(id)?id:'liberty'); }
 // Ortsnamen, Länder, Gewässer auf Deutsch (sonst zeigt die Karte Englisch bzw. zweisprachig)
-const DE_NAME=['coalesce',['get','name:de'],['get','name_de'],['get','name:latin'],['get','name']];
+// in einer anderen App-Sprache: Namen in dieser Sprache (i18n.js)
+const DE_NAME=I18N.code!=='de'?I18N.nameExpr():['coalesce',['get','name:de'],['get','name_de'],['get','name:latin'],['get','name']];
 const OWN_LAYERS=new Set(['poi','my','diaryNr']);
 function deLabels(){
   if (!mapCfg.de) return;
@@ -750,7 +753,7 @@ tools.cheapfuel=async()=>{
     const min=open.length?Math.min(...open.map(x=>x.v)):0;
     body.innerHTML=`<div class="seg">${Object.keys(TKF).map(f=>`<button class="b3${f===tkFuel?' on':''}" data-cff="${f}">${TKF[f]}</button>`).join('')}</div>
       <div class="seg" style="margin-top:8px">${[5,10,25].map(r=>`<button class="b3${r===cfRad?' on':''}" data-cfr="${r}">${r} km</button>`).join('')}<button class="b3" data-cfs><span class="ms">swap_vert</span>${cfSort==='price'?'nach Preis':'nach Entfernung'}</button></div>
-      <p class="muted" style="margin:8px 2px">${open.length} geöffnet${closed.length?`, ${closed.length} geschlossen`:''} · ${cfRad} km ${esc(refName)} · Stand ${new Date(cfLast.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr</p>
+      <p class="muted" style="margin:8px 2px">${open.length} geöffnet${closed.length?`, ${closed.length} geschlossen`:''} · ${cfRad} km ${esc(refName)} · Stand ${new Date(cfLast.t).toLocaleTimeString(I18N.loc,{hour:'2-digit',minute:'2-digit'})} Uhr</p>
       <div class="box">${open.concat(closed).map(({s,d,v})=>{ const txt=!s.isOpen?'zu':v==null?'–':tkPrice(v), col=!s.isOpen||v==null?'#90A4AE':v<=min+0.0205?'#1F7FDB':v>=min+0.0795?'#E65100':'#155DA6';
         return `<div class="nrow cf" data-cfid="${esc(s.id)}"><span class="cfp" style="color:${col}">${txt}</span><div class="tx"><b>${esc(s.brand||s.name||'Tankstelle')}</b><span class="muted">${esc([[s.street,s.houseNumber].filter(Boolean).join(' '),s.place].filter(Boolean).join(', '))}</span></div><span class="km">${d<10?d.toFixed(1).replace('.',','):Math.round(d)} km</span></div>`; }).join('')||'<p class="muted">Keine Tankstellen im Umkreis.</p>'}</div>
       <p class="muted">Preise in Euro von Tankerkönig (Markttransparenzstelle für Kraftstoffe). Blau = günstig, orange = deutlich teurer. Antippen zeigt die Tankstelle auf der Karte.</p>`;
@@ -882,7 +885,7 @@ async function rasterOn(k){
     try{ const j=await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json();
       const f=(j.radar&&j.radar.past||[]).slice(-1)[0]; if (!f) throw 0;
       src={type:'raster',tiles:[`${j.host}${f.path}/512/{z}/{x}/{y}/2/1_1.png`],tileSize:512,maxzoom:7,attribution:'<a href="https://www.rainviewer.com">RainViewer</a>'};
-      status[k]=new Date(f.time*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+      status[k]=new Date(f.time*1000).toLocaleTimeString(I18N.loc,{hour:'2-digit',minute:'2-digit'})+' Uhr';
     }catch(e){ status[k]='err'; status._err='Regenradar nicht erreichbar'; ui(); return; }
     if (!active.has(k)) return;
   } else if (d.src==='mapillary'){
@@ -1141,7 +1144,7 @@ async function weather(lon,lat,fallback){
     const today=new Date(); today.setHours(12,0,0,0);
     const rows=dl.time.map((ds,i)=>{
       const dt=new Date(ds+'T12:00:00'), diff=Math.round((dt-today)/864e5);
-      const day=diff===0?'Heute':diff===1?'Morgen':dt.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
+      const day=diff===0?'Heute':diff===1?'Morgen':dt.toLocaleDateString(I18N.loc,{weekday:'short',day:'numeric',month:'numeric'});
       const [ic,tx]=WMO(dl.weather_code[i]);
       return `<div class="row"><b>${day}</b><span class="ms">${ic}</span><div>${tx}<small>${String(dl.precipitation_sum[i]).replace('.',',')} mm · ${dl.precipitation_probability_max[i]??'–'} % · Böen ${Math.round(dl.wind_gusts_10m_max[i])} km/h</small></div><span class="t">${dec(dl.temperature_2m_max[i])}° <i>${dec(dl.temperature_2m_min[i])}°</i></span></div>`;
     }).join('');
