@@ -6,7 +6,7 @@
    window.Ortsgeschichten = { load(lat, lon, opt) → Promise<{place, items}>, player(opt) → Vorleser } */
 (function () {
 'use strict';
-// Camper App: Sprache der App (i18n.js)
+// Sprache der App (i18n.js)
 const LG = window.I18N ? I18N.code : 'de', WL = window.I18N ? I18N.wp : 'de', T = s => window.I18N ? I18N.t(s) : s;
 const VL = ['de', 'en', 'fr', 'es', 'it', 'nl', 'pl', 'pt', 'ru', 'sv', 'fi'].includes(WL) ? WL : null;   // ohne Wikivoyage in dieser Sprache: kein Reiseführer-Text
 const HIST = { de: '#Geschichte', en: '#History', fr: '#Histoire', it: '#Storia', nl: '#Geschiedenis', da: '#Historie', sv: '#Historia', no: '#Historie', es: '#Historia', pt: '#História', fi: '#Historia', hr: '#Povijest', pl: '#Historia', cs: '#Historie', ru: '#История' };

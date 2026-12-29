@@ -193,7 +193,7 @@ function note(i, veh, x) {
   if (ppl) L.push(ppl);
   if (x.what) L.push('Was ist los: ' + x.what);
   if (x.phone) L.push('Rückruf: ' + x.phone);
-  return L.map(l => window.I18N ? I18N.t(l) : l).join('\n');   // Camper App: in der Sprache der App
+  return L.map(l => window.I18N ? I18N.t(l) : l).join('\n');   // in der Sprache der App
 }
 function share(text, title) {
   try { if (window.AndroidBridge && AndroidBridge.shareText) { AndroidBridge.shareText(text, title || 'Pannen-Zettel'); return 'android'; } } catch (e) {}

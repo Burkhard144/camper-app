@@ -1324,6 +1324,7 @@ body.rbar #signCol{bottom:calc(var(--sab,env(safe-area-inset-bottom,0px)) + 138p
         <label class="toggle"><span>Blitzer in Deutschland anzeigen<small>In Deutschland ist die Nutzung während der Fahrt verboten (§ 23 Abs. 1c StVO, bis 75 € und 1 Punkt). In Großbritannien ist die Warnung automatisch an, in Frankreich und der Schweiz immer aus.</small></span><input id="setCamsDE" type="checkbox"></label>
     </div></details>
     <details class="grp" name="set"><summary>Karte &amp; Darstellung</summary><div class="gb">
+    <div class="toggle" id="langRow"><span>Sprache der App<small id="langName" data-noi18n>Deutsch</small></span><button id="btnLang" type="button" class="btn2" style="flex:none;height:38px;padding:0 14px">Ändern</button></div>
     <label class="toggle"><span>Entfernungen in Meilen<small>Für Großbritannien, sonst Kilometer</small></span><input id="setMiles" type="checkbox"></label>
     <label class="toggle"><span>Dunkle Karte<small>Gilt für die Ansicht „Standard“</small></span><input id="setDark" type="checkbox"></label>
     <label class="toggle"><span>Nachts automatisch dunkle Karte<small>Ab Sonnenuntergang dunkle Standard-Karte, morgens wieder deine Kartenansicht</small></span><input id="setAutoDark" type="checkbox"></label>
@@ -1482,6 +1483,8 @@ const BUILTIN=(()=>{ const out={};
   return out; })();
 Object.keys(BUILTIN).forEach(k=>{ S[k]=BUILTIN[k]; });
 (S.vehicles||[]).forEach(v=>{ if (!v.fuel) v.fuel='diesel'; });
+// Vorgabename des Fahrzeugs in der Sprache der App (z. B. wenn die Sprache erst beim ersten Start gewählt wurde)
+if (window.I18N && I18N.code!=='de'){ const MW=I18N.t('Mein Wohnmobil'); if (S.name==='Mein Wohnmobil') S.name=MW; (S.vehicles||[]).forEach(v=>{ if (v.name==='Mein Wohnmobil') v.name=MW; }); }
 if (!Array.isArray(S.vehicles) || !S.vehicles.length){
   S.vehicles=[{id:'v1', name:S.name, height:S.height, width:S.width, length:S.length, weight:S.weight, axle:S.axle, vmax:0, fuel:'diesel'}];
   S.veh='v1';
@@ -1619,7 +1622,7 @@ let viewT=0; map.on('moveend',()=>{ clearTimeout(viewT); viewT=setTimeout(()=>{ 
 let mapReady=false;
 map.on('style.load', ()=>{ try{ TXT.orig={}; applyMapText(); }catch(_){} $('#mapyLogo').hidden = !curMode().startsWith('mapy'); addLayers(); try{ RADAR.added=0; radarApply(); }catch(_){} if (!mapReady){ mapReady=true; restoreActive(); } });
 // Kartenbeschriftung auf Deutsch: Länder-, Orts- und Gewässernamen mit name:de, wo vorhanden (abschaltbar in den Einstellungen)
-const DE_NAME = I18N.code!=='de' ? I18N.nameExpr() : ['coalesce', ['get','name:de'], ['get','name_de'], ['get','name:latin'], ['get','name']];   // Camper App: Namen in der Sprache der App
+const DE_NAME = I18N.code!=='de' ? I18N.nameExpr() : ['coalesce', ['get','name:de'], ['get','name_de'], ['get','name:latin'], ['get','name']];   // Namen in der Sprache der App
 function deNames(){
   let de = true; try { de = JSON.parse(localStorage.getItem('camper.mapStyle') || '{}').de !== false; } catch (e) {}   // Camper App: Einstellung der großen Karte
   if (!de) return;
@@ -3951,7 +3954,7 @@ async function wikiQuery(lang, lat, lon){
     thumb:p.thumbnail&&p.thumbnail.source, wiki:{lang,title:p.title}, t:{}}));
 }
 async function wikiLoad(onRoute, center, ahead, range, here){
-  const WL = I18N.wp;   // Camper App: Wikipedia zuerst in der Sprache der App
+  const WL = I18N.wp;   // Wikipedia zuerst in der Sprache der App
   const langs = WL!=='de' ? [...new Set([WL,'en'])] : ['DE','AT','CH','LI','LU'].includes(country||'DE') ? ['de'] : ['de','en'];
   const centers = onRoute ? samplePts(ahead, ahead+range, 15000).slice(0,7).map(p=>[p[1],p[0]]) : [center];
   const found=new Map();
@@ -7038,6 +7041,10 @@ if (EDITION==='freunde' && !S.vehSetDone) setTimeout(()=>{ $('#vehFirst').hidden
   };
   new MutationObserver(() => { attrPos(); setTimeout(attrPos, 350); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', attrPos); }
+// Sprache der App (i18n.js): Anzeige und Wechsel in den Einstellungen
+(() => { const n = $('#langName'), b = $('#btnLang'); if (!n || !b || !window.I18N) return;
+  n.textContent = I18N.code === 'de' ? 'Deutsch · Sprache / Language' : I18N.name + ' · Sprache / Language';
+  b.addEventListener('click', e => { e.preventDefault(); I18N.pick(); }); })();
 // ===== Camper App: Anbindung (eingefügt von tools/navi_uebernehmen.py) =====
 (() => {
   const toCamper = () => { location.href = '../index.html' + (location.search || ''); };

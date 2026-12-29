@@ -21,7 +21,7 @@ if len(sys.argv) > 2 and sys.argv[1] == '--fehlend':
     print(len(miss), 'fehlen'); [print(' ', m) for m in miss]; sys.exit()
 DST.mkdir(exist_ok=True)
 for f in sorted(SRC.glob('*.json')):
-    if f.stem in ('de', 'package', 'package-lock'): continue
+    if f.stem in ('de', 'package', 'package-lock', 'laufzeit'): continue
     d = json.loads(f.read_text(encoding='utf-8'))
     for k, v in d.items():
         a = sorted(set(re.findall(r'\{(\d+)\}', k))); b = sorted(set(re.findall(r'\{(\d+)(?:[|#][^}]*)?\}', v)))

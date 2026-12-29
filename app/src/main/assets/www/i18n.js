@@ -1,11 +1,12 @@
-/* Camper App – Sprachen
-   Beim ersten Start wird die Sprache gewählt (später in den Einstellungen änderbar). Gespeichert als camper.lang.
+/* Sprachen – Camper App und Reise Navi (gleiche Datei; Quelle: Camper App, www/i18n.js)
+   Beim ersten Start wird die Sprache gewählt (später in den Einstellungen änderbar). Gespeichert als camper.lang
+   bzw. unter dem Namen aus data-key am <script>-Tag (Reise Navi: reisenavi.lang).
    Die App ist auf Deutsch geschrieben. Für jede andere Sprache liegt ein Sprachpaket in lang/<code>.js:
    eine Liste „deutscher Text → Übersetzung“, auch mit Platzhaltern {0} {1} für Zahlen und Namen.
    Dieses Skript übersetzt die Oberfläche beim Anzeigen (Texte, placeholder, title, aria-label, alt),
    außerdem Ansagen der Sprachausgabe und Rückfragen (alert, confirm, prompt).
    Für die Inhalte fragt es die Dienste in der gewählten Sprache: Orte (Photon, Nominatim) und Abbiegehinweise (Valhalla).
-   Muss als erstes Skript im <head> stehen (Camper-Seite und Navi). Auf Deutsch tut es nichts. */
+   Muss als erstes Skript im <head> stehen. Auf Deutsch tut es nichts. */
 (function () {
 'use strict';
 // [Code, Name in der Sprache selbst, Sprachausgabe/Datum, Valhalla, Wikipedia, Photon]
@@ -25,9 +26,9 @@ const LANGS = [
   ['pl', 'Polski', 'pl-PL', 'pl-PL', 'pl', ''],
   ['cs', 'Čeština', 'cs-CZ', 'cs-CZ', 'cs', ''],
   ['ru', 'Русский', 'ru-RU', 'ru-RU', 'ru', '']];
-// Sprachpakete, die schon fertig sind (weitere folgen)
+// Sprachpakete, die fertig sind
 const READY = ['de', 'en', 'nl', 'fr', 'da', 'it', 'sv', 'nb', 'es', 'pt', 'fi', 'hr', 'pl', 'cs', 'ru'];
-const KEY = 'camper.lang';
+const KEY = (document.currentScript && document.currentScript.dataset && document.currentScript.dataset.key) || 'camper.lang';
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return typeof v === 'string' ? v : null; } catch (e) { return null; } };
 let chosen = read();
 const code = chosen && READY.includes(chosen) ? chosen : 'de';

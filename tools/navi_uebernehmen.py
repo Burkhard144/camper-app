@@ -28,6 +28,9 @@ def swap(pattern, repl, count=1, regex=False, done=None, optional=False):
     global html
     if done and done in html:
         print('schon in der Reise-Navi:', done[:60]); return
+    # Sprach-Anpassungen sind seit Reise-Navi 1.1.x dort selbst enthalten (ohne „Camper App:“ im Kommentar)
+    if not regex and len(repl) > 40 and (repl in html or repl.replace('// Camper App: ', '// ') in html):
+        return
     n = len(re.findall(pattern, html)) if regex else html.count(pattern)
     if n == 0 and optional:
         return
@@ -97,7 +100,10 @@ swap('<label class="toggle"><span>Kartenbeschriftung auf Deutsch<small>', '<labe
 
 # Sprachen: Sprache der Camper App (../i18n.js, Sprachwahl beim ersten Start) gilt auch im Navi-Teil.
 # Die Oberfläche übersetzt i18n.js beim Anzeigen; hier nur, was im Code steckt: Ansagen, Zahlen und Datum, Kartenbeschriftung, Wikipedia.
-swap('<meta charset="utf-8">\n', '<meta charset="utf-8">\n<script src="../i18n.js"></script>\n')
+if '<script src="i18n.js" data-key="reisenavi.lang"></script>' in html:   # Reise Navi bringt i18n.js selbst mit
+    swap('<script src="i18n.js" data-key="reisenavi.lang"></script>', '<script src="../i18n.js"></script>')
+else:
+    swap('<meta charset="utf-8">\n', '<meta charset="utf-8">\n<script src="../i18n.js"></script>\n')
 if html.count('<script src="../i18n.js"></script>') != 1:
     sys.exit('Fehler: i18n.js nicht eingebunden')
 html = re.sub(r"(toLocale(?:Date|Time)?String|Intl\.NumberFormat|Intl\.DateTimeFormat)\('de-DE'", r"\1(I18N.loc", html)
@@ -105,7 +111,7 @@ swap("const DE_NAME = ['coalesce', ['get','name:de'], ['get','name_de'], ['get',
      "const DE_NAME = I18N.code!=='de' ? I18N.nameExpr() : ['coalesce', ['get','name:de'], ['get','name_de'], ['get','name:latin'], ['get','name']];   // Camper App: Namen in der Sprache der App")
 swap("if (AndroidBridge.speakV) AndroidBridge.speakV(text,'de',1.0,vv); else AndroidBridge.speak(text,'de',1.0);",
      "const tx=I18N.t(text), lg=I18N.code; if (AndroidBridge.speakV) AndroidBridge.speakV(tx,lg,1.0,vv); else AndroidBridge.speak(tx,lg,1.0);")
-swap("AndroidBridge.speak(text, lang==='de'?'de':'en', 1.0)", "AndroidBridge.speak(text, lang, 1.0)")
+swap("AndroidBridge.speak(text, lang==='de'?'de':'en', 1.0)", "AndroidBridge.speak(text, lang, 1.0)", done="AndroidBridge.speak(text, lang, 1.0)")
 # Name des ersten Fahrzeugs in der Sprache der App
 # Spurhinweise einzeln übersetzen (sonst bleiben sie im Ansagesatz deutsch)
 swap("say((m.verbal_pre_transition_instruction||m.instruction)+(lh?' '+lh+'.':''));",
@@ -221,13 +227,15 @@ for name in ('geschichten.js', 'panne.js', 'netz.js'):
         code = (src / name).read_text(encoding='utf-8')
         if name == 'geschichten.js':
             for a, b in GESCH:
-                if code.count(a) == 1: code = code.replace(a, b)
+                if b in code or b.replace('// Camper App: ', '// ') in code: pass   # schon in der Reise-Navi
+                elif code.count(a) == 1: code = code.replace(a, b)
                 else: print('HINWEIS – Ortsgeschichten: Sprach-Anpassung passt nicht mehr, bitte prüfen:', a[:70])
         # Zahlen und Datum in der Sprache der App; Pannen-Zettel übersetzt (die Oberfläche übersetzt i18n.js selbst)
         code = re.sub(r"(toLocale(?:Date|Time)?String|Intl\.NumberFormat|Intl\.DateTimeFormat)\('de-DE'", r"\1(I18N.loc", code)
         if name == 'panne.js':
             a = "  if (x.phone) L.push('Rückruf: ' + x.phone);\n  return L.join('\\n');"
-            if code.count(a) == 1: code = code.replace(a, "  if (x.phone) L.push('Rückruf: ' + x.phone);\n  return L.map(l => window.I18N ? I18N.t(l) : l).join('\\n');   // Camper App: in der Sprache der App")
+            if 'return L.map(l => window.I18N ? I18N.t(l) : l)' in code: pass   # schon in der Reise-Navi
+            elif code.count(a) == 1: code = code.replace(a, "  if (x.phone) L.push('Rückruf: ' + x.phone);\n  return L.map(l => window.I18N ? I18N.t(l) : l).join('\\n');   // Camper App: in der Sprache der App")
             else: print('HINWEIS – Pannen-Zettel: Sprach-Anpassung passt nicht mehr, bitte prüfen')
         (dst / name).write_text(code, encoding='utf-8')
 print('Navi übernommen →', dst)
