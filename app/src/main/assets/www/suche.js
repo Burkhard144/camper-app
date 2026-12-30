@@ -31,9 +31,9 @@ A.searchMemory = v => {
   if (!rec.length && !mine.length) return false;
   res.innerHTML = (rec.length ? `<div class="rh">Zuletzt gesucht<span data-rclr role="button" tabindex="0">Verlauf löschen</span></div>` + rec.map((x, i) => `<button data-rr="${i}"><span class="ms">history</span><span>${esc(x.name)}<small>${esc(x.sub)}</small></span></button>`).join('') : '')
     + (mine.length ? `<div class="rh">Meine Plätze</div>` + mine.map(p => `<button data-rm="${esc(p.id)}"><span class="ms" style="color:#C2185B">bookmark</span><span>${esc(p.name || 'Mein Platz')}<small>${esc(p.note || '')}</small></span></button>`).join('') : '');
-  res.hidden = false;
+  res.hidden = false; res.dataset.q = '';
   res.onclick = e => {
-    if (e.target.closest('[data-rclr]')) { recent = []; store.set('recent', recent); if (!A.searchMemory(q.value)) res.hidden = true; return; }
+    if (e.target.closest('[data-rclr]')) { recent = []; store.set('recent', recent); if (!A.searchMemory(q.value)) { res.hidden = true; res.innerHTML = ''; res.onclick = null; } return; }
     const r = e.target.closest('[data-rr]'), m = e.target.closest('[data-rm]');
     if (!r && !m) return;
     res.hidden = true; q.blur();

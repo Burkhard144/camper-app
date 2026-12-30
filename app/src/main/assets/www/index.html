@@ -1196,8 +1196,12 @@ function wxTapMode(){ tapWx=true; closeSheet(); toast('Tippe auf die Karte, um d
 
 // ---------- Suche (Photon) ----------
 let st, sreq=0;
-$('#q').addEventListener('input',()=>{ clearTimeout(st); const v=$('#q').value.trim(); if (v.length<3){ if (!(App.searchMemory&&App.searchMemory(v))) $('#results').hidden=true; return; } st=setTimeout(()=>search(v),350); });
-$('#q').addEventListener('keydown',e=>{ if (e.key==='Enter'){ const b=$('#results button'); if (b) b.click(); } if (e.key==='Escape'){ $('#results').hidden=true; } });
+$('#q').addEventListener('input',()=>{ clearTimeout(st); const v=$('#q').value.trim(); $('#results').dataset.q=''; if (v.length<3){ if (!(App.searchMemory&&App.searchMemory(v))) $('#results').hidden=true; return; } st=setTimeout(()=>search(v),350); });
+// Enter: erst dann den ersten Treffer nehmen, wenn die Treffer zum eingegebenen Text gehören (nie eine alte Liste oder den Verlauf)
+$('#q').addEventListener('keydown',e=>{ if (e.key==='Enter'){ const v=$('#q').value.trim(), first=()=>{ const b=$('#results button:not([disabled])'); if (b && !$('#results').hidden) b.click(); };
+    if (v.length>=3 && $('#results').dataset.q!==v){ clearTimeout(st); search(v).then(()=>{ if ($('#q').value.trim()===v && $('#results').dataset.q===v) first(); }); }
+    else if (v.length>=3) first(); }
+  if (e.key==='Escape'){ $('#results').hidden=true; } });
 async function search(v){
   const my=++sreq, c=map.getCenter();
   try{
@@ -1210,7 +1214,7 @@ async function search(v){
       const sub=[p.street&&[p.street,p.housenumber].filter(Boolean).join(' '),p.postcode,p.city||p.town||p.village,p.country].filter(Boolean).filter(x=>x!==p.name).join(', ');
       return `<button data-i="${i}"><span class="ms">location_on</span><span>${esc(p.name||sub)}<small>${esc(sub)}</small></span></button>`; }).join('')
       :'<button disabled><span class="ms">search_off</span><span>Nichts gefunden</span></button>');
-    $('#results').hidden=false;
+    $('#results').hidden=false; $('#results').dataset.q=v;
     $('#results').onclick=e=>{ const l=e.target.closest('[data-l]');
       if (l){ const x=loc[+l.dataset.l]; $('#results').hidden=true; $('#q').blur();
         if (pick){ const fn=pick.fn; pick=null; renderHint(); fn({lat:x.lat,lon:x.lon,name:x.name,sub:x.sub}); return; }
