@@ -31382,5 +31382,525 @@
   ],
   "n": 1,
   "p": true
+ },
+ {
+  "s": "Ziel wird an die nächste befahrbare Straße gelegt …",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Lange Strecke: Teil {0} von {1} wird berechnet …",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Das Ziel liegt an einem Weg ohne Zufahrt für dieses Fahrzeug. Die Route endet an der nächsten befahrbaren Straße, {0} vom Ziel.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "⚠ {0} Beschränkung{1} auf deiner Route – bitte prüfen",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Ort aus dem Kartenlink",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Kartenlink erkannt",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Kurzlink ohne Ortsangabe – in der Karten-App „Teilen“ mit Adresse wählen oder die Koordinaten kopieren",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Kontakte",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Kontakte laden (vCard, .vcf)",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Kontakte löschen",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "{0} Kontakte mit {1} Adressen geladen ({2}). Den Namen einfach in die Suche tippen.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "{0} Kontakte mit {1} Adressen geladen. Den Namen einfach in die Suche tippen.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Kontakte als vCard-Datei (.vcf) laden. Android: in der Kontakte-App „Exportieren“ wählen. iPhone: Kontakte-App → Listen → „Alle Kontakte“ lange drücken → Exportieren. Die Kontakte bleiben nur auf diesem Gerät.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "{0} Kontakte gelesen, aber keiner hat eine Adresse",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "In der Datei wurden keine Kontakte erkannt",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "{0} Kontakte mit Adresse übernommen",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Datei konnte nicht gelesen werden",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Kontakte gelöscht",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Suche die Adresse von {0} …",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Adresse nicht gefunden: {0}",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Ortssuche nicht erreichbar – Netz?",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Privat",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Arbeit",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Andere",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Preise: prix-carburants.gouv.fr (Ministère de l’Économie), Licence Ouverte 2.0",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Preise: E-Control Spritpreisrechner",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Preise in € pro Liter aus der staatlichen Preisdatenbank Frankreichs (prix-carburants.gouv.fr, Ministère de l’Économie, Licence Ouverte 2.0). Steht ein Datum dabei, ist der Preis älter als ein Tag; Preise älter als eine Woche werden nicht gezeigt.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Preise in € pro Liter von der E-Control (Spritpreisrechner, spritpreisrechner.at). Österreich veröffentlicht Preise nur für die günstigeren Tankstellen einer Gegend; teurere fehlen in der Liste.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Frankreich: Preisdienst antwortet nicht ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Österreich: Preisdienst antwortet nicht ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Tankstelle {0}",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Preis vom {0}",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Streckenmaut mit Bordgerät ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Streckenmaut, vorher online registrieren ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Maut an den Mautstellen",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Vignette vorher online kaufen ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Pauschale Schwerverkehrsabgabe statt Vignette, vor der Einreise lösen ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Maut per Kamera, vorher ein Konto anlegen ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Maut nur für {0}",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "Kennzeichen vorher registrieren ({0})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "digitale Vignette",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "E-Vignette",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Storebælt- und Øresund-Brücke",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "den Liefkenshoektunnel",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Warnowtunnel und Herrentunnel",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "✅ {0} zahlt hier ({1})",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "✅ {0} zahlt hier",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "⚠️ {0} gilt hier nicht",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "mit Karawankentunnel",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "ohne Sizilien",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "nur Liefkenshoektunnel",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "nur Warnowtunnel und Herrentunnel",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "nur Storebælt-Brücke",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "nur Øresund-Brücke",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Länderliste laut ADAC, Stand {0}",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": true
+ },
+ {
+  "s": "gilt nur für Fahrzeuge über 3,5 t",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Die Maut zahlt hier deine Mautbox.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Deine Mautbox gilt hier nicht.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Mautbox im Fahrzeug",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "zeigt bei jeder Route je Land, ob die Box die Maut zahlt und wo es sonst die Maut gibt",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Spritpreise in Frankreich und Österreich (nur wenn du dort Tankstellen suchst): Preisdatenbank des französischen Wirtschaftsministeriums (data.economie.gouv.fr) und E-Control (Österreich); dabei geht der Suchort an diesen Dienst",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Kontakte aus einer vCard-Datei bleiben nur auf diesem Gerät. Erst wenn du einen Kontakt als Ziel wählst, geht seine Adresse an die Ortssuche.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Spritpreise Frankreich:",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Spritpreise Österreich:",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
+ },
+ {
+  "s": "Maut und Mautbox: eigene Zusammenstellung nach den Seiten der Mautbetreiber und des ADAC (Stand Dezember 2026), ohne Gewähr. ADAC und die genannten Mautsysteme gehören ihren Inhabern.",
+  "files": [
+   "navi/index.html"
+  ],
+  "n": 1,
+  "p": false
  }
 ]

@@ -9,7 +9,10 @@ Kopiert www/index.html, www/config.js sowie geschichten.js, panne.js und netz.js
   - Farben: Blau statt Grün
   - Name „Camper App“
   - Anbindung: Ziel von der Camper-Karte übernehmen, Kachel „Camper-Karte“ im Menü, Android-Zurück-Taste
-  - einzelne Neuerungen aus der WoMo Navi (tools/navi_extras.json) – derzeit leer, weil die Reise-Navi sie seit 1.1.9/1.1.10 selbst enthält
+  - einzelne Neuerungen nur für die Camper App (tools/navi_extras.json), derzeit die sieben Navi-Erweiterungen vom Januar 2027:
+    lange Strecken in Teilen, Ziel an der nächsten befahrbaren Straße, Höhen-/Gewichtsgrenzen nur auf befahrenen Wegen,
+    Zwischenstopp in der Suche und durch langes Drücken, Spritpreise Frankreich/Österreich, Maut und Mautbox je Land,
+    Kontakte (vCard) und Kartenlinks in der Suche. Stehen sie später in der Reise-Navi, werden sie übersprungen.
   - ohne Fadenkreuz; deutsche Kartenbeschriftung folgt der Einstellung der großen Camper-Karte
   - Sprachen: ../i18n.js (Sprache der Camper App), Ansagen, Zahlen/Datum, Kartenbeschriftung, Wikipedia und Ortsgeschichten in dieser Sprache
   - Overpass gebündelt, doppelter Server (kumi = private.coffee) und Blau statt Grün: seit Reise-Navi 1.1.12 dort selbst
