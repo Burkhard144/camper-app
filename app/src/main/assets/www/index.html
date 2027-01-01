@@ -395,7 +395,9 @@ function mapyStyle(set){
   return st;
 }
 let mapCfg=Object.assign({id:'std',de:true},store.get('mapStyle',{}));
-if (!MAPS.some(m=>m[0]===mapCfg.id)) mapCfg.id='std';
+// „Schlicht“ und „Satellit + Straßen“ stehen nicht mehr in der Auswahl (intern bleibt das Luftbild für „Luftbild“/3D ohne Schlüssel)
+const MAP_HIDE=new Set(['positron','sat']);
+if (!MAPS.some(m=>m[0]===mapCfg.id) || MAP_HIDE.has(mapCfg.id)) mapCfg.id='std';
 const EOX_YEAR=2024;
 let satCache=null;
 async function satStyle(){
@@ -473,7 +475,7 @@ async function setMapStyle(id,de){
 function mapPicker(){
   openCard(`<div class="chd"><span class="ic" style="background:#1F7FDB"><span class="ms">layers</span></span><h2>Kartenansicht<small>${KEYS.mtKey||KEYS.myKey?'frei und mit deinen Schlüsseln':'alle kostenlos, ohne Anmeldung'}</small></h2><button class="b3 cl" data-close aria-label="Schließen"><span class="ms">close</span></button></div>
   <div class="body"><div class="mpk">${[['','Frei, ohne Schlüssel'],['mt-','MapTiler'],['mapy-','Mapy.com']].map(([pre,head])=>{
-    const ms=MAPS.filter(([id])=>pre?id.startsWith(pre):!/^(mt|mapy)-/.test(id)); if (!ms.length) return '';
+    const ms=MAPS.filter(([id])=>!MAP_HIDE.has(id) && (pre?id.startsWith(pre):!/^(mt|mapy)-/.test(id))); if (!ms.length) return '';
     return (KEYS.mtKey||KEYS.myKey?`<h4>${head}</h4>`:'')+ms.map(([id,n,sub,ic])=>`<button class="b3${mapCfg.id===id?' on':''}" data-style="${id}"><span class="ms">${ic}</span><span><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`).join(''); }).join('')}</div>
   ${KEYS.mtKey&&KEYS.myKey?'':`<p class="muted">${!KEYS.mtKey&&!KEYS.myKey?'MapTiler- und Mapy.com-Karten':!KEYS.mtKey?'MapTiler-Karten':'Mapy.com-Karten'} erscheinen hier mit einem eigenen kostenlosen Schlüssel – freiwillig, die Karten oben reichen völlig.</p>`}
   <div class="ckrow" style="margin-top:6px"><button class="ck${mapCfg.de?' on':''}" data-de aria-label="Namen auf Deutsch"><span class="ms">check</span></button><span class="tx">Länder, Orte und Gewässer auf Deutsch<br><span class="muted">aus: Namen wie vor Ort bzw. englisch</span></span></div>
