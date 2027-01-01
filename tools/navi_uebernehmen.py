@@ -12,7 +12,8 @@ Kopiert www/index.html, www/config.js sowie geschichten.js, panne.js und netz.js
   - einzelne Neuerungen nur für die Camper App (tools/navi_extras.json), derzeit die sieben Navi-Erweiterungen vom Januar 2027:
     lange Strecken in Teilen, Ziel an der nächsten befahrbaren Straße, Höhen-/Gewichtsgrenzen nur auf befahrenen Wegen,
     Zwischenstopp in der Suche und durch langes Drücken, Spritpreise Frankreich/Österreich, Maut und Mautbox je Land,
-    Kontakte (vCard) und Kartenlinks in der Suche. Stehen sie später in der Reise-Navi, werden sie übersprungen.
+    Kontakte (vCard) und Kartenlinks in der Suche. Seit Reise-Navi 1.1.22 dort selbst enthalten – werden übersprungen.
+  - Herausgeberangaben (NAVI_OWNER, NAVI_CONTACT, NAVI_AUTHORITY) der bisherigen Camper-config.js bleiben erhalten
   - ohne Fadenkreuz; deutsche Kartenbeschriftung folgt der Einstellung der großen Camper-Karte
   - Sprachen: ../i18n.js (Sprache der Camper App), Ansagen, Zahlen/Datum, Kartenbeschriftung, Wikipedia und Ortsgeschichten in dieser Sprache
   - Overpass gebündelt, doppelter Server (kumi = private.coffee) und Blau statt Grün: seit Reise-Navi 1.1.12 dort selbst
@@ -179,8 +180,8 @@ html = html.replace(end, GLUE + end)
 # Steht eine davon später schon in der Reise-Navi, wird sie übersprungen; passt eine nicht mehr, gibt es nur einen Hinweis.
 import json
 for x in json.loads((pathlib.Path(__file__).resolve().parent / 'navi_extras.json').read_text(encoding='utf-8')):
-    if x['old'] in html: html = html.replace(x['old'], x['new'], 1); print('Extra:', x['desc'])
-    elif x['new'] in html: print('Extra schon enthalten:', x['desc'])
+    if x['new'] in html: print('Extra schon enthalten:', x['desc'])   # zuerst prüfen: bei Einfügungen steht 'old' auch in 'new'
+    elif x['old'] in html: html = html.replace(x['old'], x['new'], 1); print('Extra:', x['desc'])
     else: print('HINWEIS – Extra passt nicht mehr, bitte prüfen:', x['desc'])
 
 (dst / 'index.html').write_text(html, encoding='utf-8')
@@ -190,6 +191,13 @@ if "window.NAVI_APPNAME = 'Reise Navi';" not in cfg:
     sys.exit('Fehler: NAVI_APPNAME in config.js nicht gefunden')
 cfg = cfg.replace("window.NAVI_APPNAME = 'Reise Navi';", "window.NAVI_APPNAME = 'Camper App';")
 cfg = cfg.replace('// Reise Navi – Ausgabe zum Weitergeben', '// Camper App (Navi-Teil, Kopie der Reise Navi) – Ausgabe zum Weitergeben')
+# Herausgeberangaben der Camper App behalten (in der Reise Navi stehen sie absichtlich leer und kommen erst beim Bauen dazu)
+alt = (dst / 'config.js').read_text(encoding='utf-8') if (dst / 'config.js').exists() else ''
+for k in ('NAVI_OWNER', 'NAVI_CONTACT', 'NAVI_AUTHORITY'):
+    m = re.search(r"^window\.%s = '(.+)';$" % k, alt, re.M)
+    if m and ("window.%s = '';" % k) in cfg:
+        cfg = cfg.replace("window.%s = '';" % k, m.group(0), 1); print('Herausgeber behalten:', k)
+        cfg = re.sub(r"^// Hier absichtlich leer:.*\n(// Wer das Projekt kopiert \(Fork\), trägt hier seine eigenen Angaben ein)[^\n]*", r"\1.", cfg, flags=re.M)
 (dst / 'config.js').write_text(cfg, encoding='utf-8')
 # Gemeinsame Bausteine unverändert übernehmen (nutzt auch die große Camper-Karte):
 # Ortsgeschichten, Panne (Pannen-Zettel, Hilfe in der Nähe), Netz (Messung, Starlink-Sicht)
